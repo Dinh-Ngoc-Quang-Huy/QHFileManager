@@ -460,7 +460,8 @@ scaled!(col_dimensions, 110.);
 scaled!(col_location, 260.);
 scaled!(col_age, 68.);
 // An Age badge: wide enough for its longest text ("10 h 59'"), the same for every row.
-scaled!(age_badge_w, 56.);
+// Grows with the text size, as its text is the list's body size.
+text_scaled!(age_badge_w, 60.);
 // The age gradient's preview in Settings (the Age column's colors).
 scaled!(age_gradient_w, 340.);
 /// One icon size of the grid: cell size, the area a thumbnail fills, and the kind icon drawn when

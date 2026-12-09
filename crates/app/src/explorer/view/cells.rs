@@ -696,7 +696,9 @@ pub(crate) fn age_cell(time: Option<std::time::SystemTime>, width: Pixels) -> gp
         .px(theme::s_4())
         .rounded(theme::r_4())
         .truncate()
-        .text_size(theme::fs_12());
+        // The list's own text size, a little heavier: dark text on a light fill reads thin.
+        .text_size(theme::fs_14())
+        .font_weight(gpui::FontWeight::MEDIUM);
     let badge = if crate::prefs::age_colors() {
         badge.bg(theme::age_fill(secs)).text_color(theme::on_age())
     } else {
