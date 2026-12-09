@@ -32,6 +32,8 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     let accent = chosen_accent(look.accent);
     // Before the accent and tint: they are worked out against the dark palette.
     theme::set_dark_gray(look.dark_shade == crate::settings::DarkShade::Gray);
+    let amoled = look.dark_shade == crate::settings::DarkShade::Amoled;
+    theme::set_dark_amoled(amoled);
     theme::set_sidebar_collapsed(look.sidebar_collapsed);
     theme::set_accent(accent);
     theme::set_tint(match look.tint {
@@ -53,7 +55,8 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
         )
     }));
     // Material follows the setting; machines without Mica always get solid (Acrylic included).
-    theme::set_mica(look.material != crate::settings::Material::Solid);
+    // AMOLED is pure black: no material showing the desktop through.
+    theme::set_mica(look.material != crate::settings::Material::Solid && !amoled);
     theme::set_acrylic(look.material == crate::settings::Material::Acrylic);
     window.set_background_appearance(if theme::mica() {
         match look.material {

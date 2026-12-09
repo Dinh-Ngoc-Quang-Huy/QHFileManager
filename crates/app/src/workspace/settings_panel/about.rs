@@ -161,7 +161,13 @@ fn about_header() -> AnyElement {
                     div()
                         .text_size(theme::fs_20())
                         .font_weight(theme::FW_STRONG)
-                        .child("Arke"),
+                        .child(crate::build_info::APP_NAME),
+                )
+                .child(
+                    div()
+                        .text_size(theme::fs_12())
+                        .text_color(theme::text_muted())
+                        .child(t!("settings.based_on").into_owned()),
                 )
                 .child(
                     div()

@@ -74,7 +74,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Dual-pane mode opens the folder again, as a two-pane manager does: the same folder on
+        // both sides, or twice on one, is what it is for.
         if Self::one_tab_per_folder(cx)
+            && !super::dual::on(cx)
             && let Some((tab, pane)) = self.tab_showing(&path, cx)
         {
             if activate {

@@ -235,6 +235,17 @@ settings.theme_gray:
   ru: "Темно-серая"
   fr: "Gris foncé"
   ko: "어두운 회색"
+settings.theme_amoled:
+  en: "Dark AMOLED"
+  zh-TW: "AMOLED 純黑"
+  zh-CN: "AMOLED 纯黑"
+  de: "AMOLED-Schwarz"
+  es: "Negro AMOLED"
+  pt-BR: "Preto AMOLED"
+  ja: "AMOLED ブラック"
+  ru: "Чёрная AMOLED"
+  fr: "Noir AMOLED"
+  ko: "AMOLED 블랙"
 settings.dark_style:
   en: Dark style
   zh-TW: 深色樣式
@@ -346,16 +357,16 @@ material.solid:
   fr: "Uni"
   ko: "단색"
 accent.arke:
-  en: Arke orange
-  zh-TW: Arke 橘
-  zh-CN: Arke 橙
-  de: Arke-Orange
-  es: Naranja Arke
-  pt-BR: Laranja Arke
-  ja: Arke オレンジ
-  ru: "Оранжевый Arke"
-  fr: "Orange Arke"
-  ko: "Arke 주황"
+  en: QHFileManager orange
+  zh-TW: QHFileManager 橘
+  zh-CN: QHFileManager 橙
+  de: QHFileManager-Orange
+  es: Naranja QHFileManager
+  pt-BR: Laranja QHFileManager
+  ja: QHFileManager オレンジ
+  ru: "Оранжевый QHFileManager"
+  fr: "Orange QHFileManager"
+  ko: "QHFileManager 주황"
 accent.blue:
   en: Blue
   zh-TW: "藍色"
@@ -467,16 +478,16 @@ settings.font:
   fr: "Police"
   ko: "글꼴"
 settings.font_sample:
-  en: "Arke File Explorer Aa 123"
-  zh-TW: "Arke 檔案總管 Aa 123"
-  zh-CN: "Arke 文件管理器 Aa 123"
-  de: Arke Datei-Explorer Aa 123
-  es: Arke Explorador de archivos Aa 123
-  pt-BR: Arke Explorador de Arquivos Aa 123
-  ja: Arke エクスプローラー Aa 123
-  ru: "Arke Проводник Aa 123"
-  fr: "Arke Explorateur de fichiers Aa 123"
-  ko: "Arke 파일 탐색기 Aa 123"
+  en: "QHFileManager File Explorer Aa 123"
+  zh-TW: "QHFileManager 檔案總管 Aa 123"
+  zh-CN: "QHFileManager 文件管理器 Aa 123"
+  de: QHFileManager Datei-Explorer Aa 123
+  es: QHFileManager Explorador de archivos Aa 123
+  pt-BR: QHFileManager Explorador de Arquivos Aa 123
+  ja: QHFileManager エクスプローラー Aa 123
+  ru: "QHFileManager Проводник Aa 123"
+  fr: "QHFileManager Explorateur de fichiers Aa 123"
+  ko: "QHFileManager 파일 탐색기 Aa 123"
 settings.font_default:
   en: Default
   zh-TW: 預設
@@ -610,16 +621,16 @@ settings.background_preview:
   fr: "Aperçu à gauche : la liste de fichiers sur l'image avec cette opacité"
   ko: "왼쪽 미리 보기: 이 불투명도로 이미지 위에 겹친 파일 목록"
 settings.background_hint:
-  en: "You can also right-click an image › Set as Arke background"
-  zh-TW: "也可以在圖片上按右鍵 →「設為 Arke 背景」"
-  zh-CN: "也可以右键单击图片 →“设为 Arke 背景”"
-  de: Sie können auch ein Bild mit der rechten Maustaste anklicken › Als Arke-Hintergrund festlegen
-  es: También puede hacer clic derecho en una imagen › Establecer como fondo de Arke
-  pt-BR: Você também pode clicar com o botão direito em uma imagem › Definir como plano de fundo do Arke
-  ja: 画像を右クリック › Arke の背景に設定 でも設定できます
-  ru: "Можно также щелкнуть изображение правой кнопкой › Сделать фоном Arke"
-  fr: "Vous pouvez aussi faire un clic droit sur une image › Définir comme arrière-plan d'Arke"
-  ko: "이미지를 마우스 오른쪽 단추로 클릭하고 'Arke 배경으로 설정'을 선택해도 됩니다"
+  en: "You can also right-click an image › Set as QHFileManager background"
+  zh-TW: "也可以在圖片上按右鍵 →「設為 QHFileManager 背景」"
+  zh-CN: "也可以右键单击图片 →“设为 QHFileManager 背景”"
+  de: Sie können auch ein Bild mit der rechten Maustaste anklicken › Als QHFileManager-Hintergrund festlegen
+  es: También puede hacer clic derecho en una imagen › Establecer como fondo de QHFileManager
+  pt-BR: Você também pode clicar com o botão direito em uma imagem › Definir como plano de fundo do QHFileManager
+  ja: 画像を右クリック › QHFileManager の背景に設定 でも設定できます
+  ru: "Можно также щелкнуть изображение правой кнопкой › Сделать фоном QHFileManager"
+  fr: "Vous pouvez aussi faire un clic droit sur une image › Définir comme arrière-plan d'QHFileManager"
+  ko: "이미지를 마우스 오른쪽 단추로 클릭하고 'QHFileManager 배경으로 설정'을 선택해도 됩니다"
 settings.checkboxes:
   en: Item check boxes
   zh-TW: 顯示核取方塊
@@ -951,16 +962,16 @@ report.saved:
   fr: "Enregistré : %{path}"
   ko: "저장했습니다: %{path}"
 report.file_stem:
-  en: Arke problem report
-  zh-TW: Arke 問題回報
-  zh-CN: Arke 问题反馈
-  de: Arke-Problembericht
-  es: Informe de problema de Arke
-  pt-BR: Relatório de problema do Arke
-  ja: Arke 問題レポート
-  ru: "Отчет о проблеме Arke"
-  fr: "Rapport de problème Arke"
-  ko: "Arke 문제 보고서"
+  en: QHFileManager problem report
+  zh-TW: QHFileManager 問題回報
+  zh-CN: QHFileManager 问题反馈
+  de: QHFileManager-Problembericht
+  es: Informe de problema de QHFileManager
+  pt-BR: Relatório de problema do QHFileManager
+  ja: QHFileManager 問題レポート
+  ru: "Отчет о проблеме QHFileManager"
+  fr: "Rapport de problème QHFileManager"
+  ko: "QHFileManager 문제 보고서"
 report.environment:
   en: Environment
   zh-TW: 環境
@@ -984,15 +995,15 @@ report.settings:
   fr: "Paramètres"
   ko: "설정"
 report.shell:
-  en: "Open folders in Arke and Win+E"
-  zh-TW: "用 Arke 開啟資料夾與 Win+E"
-  zh-CN: "用 Arke 打开文件夹与 Win+E"
-  de: Ordner in Arke öffnen und Win+E
-  es: Abrir carpetas en Arke y Win+E
-  pt-BR: Abrir pastas no Arke e Win+E
-  ja: Arke でフォルダーを開く / Win+E
-  ru: "Открывать папки в Arke и Win+E"
-  fr: "Ouvrir les dossiers dans Arke et Win+E"
+  en: "Open folders in QHFileManager and Win+E"
+  zh-TW: "用 QHFileManager 開啟資料夾與 Win+E"
+  zh-CN: "用 QHFileManager 打开文件夹与 Win+E"
+  de: Ordner in QHFileManager öffnen und Win+E
+  es: Abrir carpetas en QHFileManager y Win+E
+  pt-BR: Abrir pastas no QHFileManager e Win+E
+  ja: QHFileManager でフォルダーを開く / Win+E
+  ru: "Открывать папки в QHFileManager и Win+E"
+  fr: "Ouvrir les dossiers dans QHFileManager et Win+E"
   ko: "Arke로 폴더 열기 / Win+E"
 report.log:
   en: Recent log
@@ -1149,38 +1160,38 @@ backup.import_title:
   fr: "Importer"
   ko: "가져오기"
 backup.import_desc:
-  en: "Browse for a .json file or paste its path and press Enter. You can also right-click the file › Import as Arke settings"
-  zh-TW: "瀏覽選擇 .json 檔，或貼上路徑後按 Enter；也可以在檔案上按右鍵 →「匯入 Arke 設定」"
-  zh-CN: "浏览选择 .json 文件，或粘贴路径后按 Enter；也可以右键单击该文件 →“导入 Arke 设置”"
-  de: Wählen Sie eine .json-Datei aus oder fügen Sie ihren Pfad ein und drücken Sie die Eingabetaste. Sie können auch mit der rechten Maustaste auf die Datei klicken › Als Arke-Einstellungen importieren
-  es: Busque un archivo .json o pegue su ruta y presione Intro. También puede hacer clic derecho en el archivo › Importar como configuración de Arke
-  pt-BR: Procure um arquivo .json ou cole o caminho e pressione Enter. Você também pode clicar com o botão direito no arquivo › Importar como configurações do Arke
-  ja: ".json ファイルを参照するか、パスを貼り付けて Enter を押してください。ファイルを右クリック › Arke の設定としてインポート でも可能です"
-  ru: "Выберите файл .json или вставьте путь к нему и нажмите Enter. Можно также щелкнуть файл правой кнопкой › Импортировать как параметры Arke"
-  fr: "Parcourez pour choisir un fichier .json ou collez son chemin et appuyez sur Entrée. Vous pouvez aussi faire un clic droit sur le fichier › Importer comme paramètres d'Arke"
-  ko: ".json 파일을 찾아보거나 경로를 붙여넣고 Enter 키를 누르세요. 파일을 마우스 오른쪽 단추로 클릭하고 'Arke 설정으로 가져오기'를 선택해도 됩니다"
+  en: "Browse for a .json file or paste its path and press Enter. You can also right-click the file › Import as QHFileManager settings"
+  zh-TW: "瀏覽選擇 .json 檔，或貼上路徑後按 Enter；也可以在檔案上按右鍵 →「匯入 QHFileManager 設定」"
+  zh-CN: "浏览选择 .json 文件，或粘贴路径后按 Enter；也可以右键单击该文件 →“导入 QHFileManager 设置”"
+  de: Wählen Sie eine .json-Datei aus oder fügen Sie ihren Pfad ein und drücken Sie die Eingabetaste. Sie können auch mit der rechten Maustaste auf die Datei klicken › Als QHFileManager-Einstellungen importieren
+  es: Busque un archivo .json o pegue su ruta y presione Intro. También puede hacer clic derecho en el archivo › Importar como configuración de QHFileManager
+  pt-BR: Procure um arquivo .json ou cole o caminho e pressione Enter. Você também pode clicar com o botão direito no arquivo › Importar como configurações do QHFileManager
+  ja: ".json ファイルを参照するか、パスを貼り付けて Enter を押してください。ファイルを右クリック › QHFileManager の設定としてインポート でも可能です"
+  ru: "Выберите файл .json или вставьте путь к нему и нажмите Enter. Можно также щелкнуть файл правой кнопкой › Импортировать как параметры QHFileManager"
+  fr: "Parcourez pour choisir un fichier .json ou collez son chemin et appuyez sur Entrée. Vous pouvez aussi faire un clic droit sur le fichier › Importer comme paramètres d'QHFileManager"
+  ko: ".json 파일을 찾아보거나 경로를 붙여넣고 Enter 키를 누르세요. 파일을 마우스 오른쪽 단추로 클릭하고 'QHFileManager 설정으로 가져오기'를 선택해도 됩니다"
 backup.pick_title:
-  en: Choose an Arke settings file
-  zh-TW: 選擇 Arke 設定檔
-  zh-CN: 选择 Arke 设置文件
-  de: Arke-Einstellungsdatei auswählen
-  es: Elegir un archivo de configuración de Arke
-  pt-BR: Escolher um arquivo de configurações do Arke
-  ja: Arke の設定ファイルを選択
-  ru: "Выберите файл параметров Arke"
-  fr: "Choisir un fichier de paramètres Arke"
-  ko: "Arke 설정 파일 선택"
+  en: Choose an QHFileManager settings file
+  zh-TW: 選擇 QHFileManager 設定檔
+  zh-CN: 选择 QHFileManager 设置文件
+  de: QHFileManager-Einstellungsdatei auswählen
+  es: Elegir un archivo de configuración de QHFileManager
+  pt-BR: Escolher um arquivo de configurações do QHFileManager
+  ja: QHFileManager の設定ファイルを選択
+  ru: "Выберите файл параметров QHFileManager"
+  fr: "Choisir un fichier de paramètres QHFileManager"
+  ko: "QHFileManager 설정 파일 선택"
 backup.filter:
-  en: Arke settings (JSON)
-  zh-TW: Arke 設定（JSON）
-  zh-CN: Arke 设置（JSON）
-  de: Arke-Einstellungen (JSON)
-  es: Configuración de Arke (JSON)
-  pt-BR: Configurações do Arke (JSON)
-  ja: Arke の設定 (JSON)
-  ru: "Параметры Arke (JSON)"
-  fr: "Paramètres Arke (JSON)"
-  ko: "Arke 설정 (JSON)"
+  en: QHFileManager settings (JSON)
+  zh-TW: QHFileManager 設定（JSON）
+  zh-CN: QHFileManager 设置（JSON）
+  de: QHFileManager-Einstellungen (JSON)
+  es: Configuración de QHFileManager (JSON)
+  pt-BR: Configurações do QHFileManager (JSON)
+  ja: QHFileManager の設定 (JSON)
+  ru: "Параметры QHFileManager (JSON)"
+  fr: "Paramètres QHFileManager (JSON)"
+  ko: "QHFileManager 설정 (JSON)"
 backup.import_placeholder:
   en: Path to the .json file
   zh-TW: .json 檔的路徑
@@ -1193,27 +1204,27 @@ backup.import_placeholder:
   fr: "Chemin du fichier .json"
   ko: ".json 파일의 경로"
 backup.file_stem:
-  en: Arke settings
-  zh-TW: Arke 設定
-  zh-CN: Arke 设置
-  de: Arke-Einstellungen
-  es: Configuración de Arke
-  pt-BR: Configurações do Arke
-  ja: Arke の設定
-  ru: "Параметры Arke"
-  fr: "Paramètres Arke"
-  ko: "Arke 설정"
+  en: QHFileManager settings
+  zh-TW: QHFileManager 設定
+  zh-CN: QHFileManager 设置
+  de: QHFileManager-Einstellungen
+  es: Configuración de QHFileManager
+  pt-BR: Configurações do QHFileManager
+  ja: QHFileManager の設定
+  ru: "Параметры QHFileManager"
+  fr: "Paramètres QHFileManager"
+  ko: "QHFileManager 설정"
 backup.file_stem_dated:
-  en: Arke settings %{date}
-  zh-TW: Arke 設定 %{date}
-  zh-CN: Arke 设置 %{date}
-  de: Arke-Einstellungen %{date}
-  es: Configuración de Arke %{date}
-  pt-BR: Configurações do Arke %{date}
-  ja: Arke の設定 %{date}
-  ru: "Параметры Arke %{date}"
-  fr: "Paramètres Arke %{date}"
-  ko: "Arke 설정 %{date}"
+  en: QHFileManager settings %{date}
+  zh-TW: QHFileManager 設定 %{date}
+  zh-CN: QHFileManager 设置 %{date}
+  de: QHFileManager-Einstellungen %{date}
+  es: Configuración de QHFileManager %{date}
+  pt-BR: Configurações do QHFileManager %{date}
+  ja: QHFileManager の設定 %{date}
+  ru: "Параметры QHFileManager %{date}"
+  fr: "Paramètres QHFileManager %{date}"
+  ko: "QHFileManager 설정 %{date}"
 backup.exported:
   en: "Exported: %{path}"
   zh-TW: 已匯出：%{path}
@@ -1226,15 +1237,15 @@ backup.exported:
   fr: "Exporté : %{path}"
   ko: "내보냈습니다: %{path}"
 backup.reveal:
-  en: Show in Arke
-  zh-TW: 在 Arke 裡顯示
-  zh-CN: 在 Arke 中显示
-  de: In Arke anzeigen
-  es: Mostrar en Arke
-  pt-BR: Mostrar no Arke
-  ja: Arke で表示
-  ru: "Показать в Arke"
-  fr: "Afficher dans Arke"
+  en: Show in QHFileManager
+  zh-TW: 在 QHFileManager 裡顯示
+  zh-CN: 在 QHFileManager 中显示
+  de: In QHFileManager anzeigen
+  es: Mostrar en QHFileManager
+  pt-BR: Mostrar no QHFileManager
+  ja: QHFileManager で表示
+  ru: "Показать в QHFileManager"
+  fr: "Afficher dans QHFileManager"
   ko: "Arke에서 표시"
 backup.imported:
   en: Imported settings from “%{name}”
@@ -1325,16 +1336,16 @@ backup.not_json:
   fr: "ce n'est pas un fichier JSON"
   ko: "JSON 파일이 아닙니다"
 backup.not_arke:
-  en: this isn't an Arke settings backup
-  zh-TW: 這不是 Arke 的設定備份
-  zh-CN: 这不是 Arke 的设置备份
-  de: Dies ist keine Arke-Einstellungssicherung
-  es: no es una copia de seguridad de la configuración de Arke
-  pt-BR: isto não é um backup de configurações do Arke
-  ja: Arke の設定バックアップではありません
-  ru: "это не резервная копия параметров Arke"
-  fr: "ce n'est pas une sauvegarde de paramètres Arke"
-  ko: "Arke 설정 백업이 아닙니다"
+  en: this isn't an QHFileManager settings backup
+  zh-TW: 這不是 QHFileManager 的設定備份
+  zh-CN: 这不是 QHFileManager 的设置备份
+  de: Dies ist keine QHFileManager-Einstellungssicherung
+  es: no es una copia de seguridad de la configuración de QHFileManager
+  pt-BR: isto não é um backup de configurações do QHFileManager
+  ja: QHFileManager の設定バックアップではありません
+  ru: "это не резервная копия параметров QHFileManager"
+  fr: "ce n'est pas une sauvegarde de paramètres QHFileManager"
+  ko: "QHFileManager 설정 백업이 아닙니다"
 backup.broken:
   en: "the backup is damaged (%{error})"
   zh-TW: 備份的內容有問題（%{error}）
@@ -2402,6 +2413,17 @@ settings.downloads_by_date_desc:
   ru: "Сегодня, Вчера, На прошлой неделе… как в Проводнике"
   fr: "Aujourd’hui, Hier, La semaine dernière… comme dans l’Explorateur"
   ko: "오늘, 어제, 지난주… 파일 탐색기와 같습니다"
+settings.based_on:
+  en: "Based on Arke by Koimsurai (AGPL-3.0)"
+  zh-TW: "基於 Koimsurai 的 Arke（AGPL-3.0）"
+  zh-CN: "基于 Koimsurai 的 Arke（AGPL-3.0）"
+  de: "Basiert auf Arke von Koimsurai (AGPL-3.0)"
+  es: "Basado en Arke de Koimsurai (AGPL-3.0)"
+  pt-BR: "Baseado no Arke de Koimsurai (AGPL-3.0)"
+  ja: "Koimsurai による Arke をもとにしています (AGPL-3.0)"
+  ru: "Основано на Arke от Koimsurai (AGPL-3.0)"
+  fr: "Basé sur Arke de Koimsurai (AGPL-3.0)"
+  ko: "Koimsurai의 Arke 기반 (AGPL-3.0)"
 settings.dates:
   en: "Date format"
   zh-TW: "日期格式"
@@ -2513,15 +2535,15 @@ settings.keep_running:
   fr: "Continuer à s'exécuter après la fermeture des fenêtres"
   ko: "창을 닫아도 계속 실행"
 settings.keep_running_takeover:
-  en: "Turning this off also stops opening folders in Arke"
-  zh-TW: "關閉後，也會停止用 Arke 開啟資料夾"
-  zh-CN: "关闭后，也会停止用 Arke 打开文件夹"
-  de: "Ohne diese Option werden Ordner auch nicht mehr in Arke geöffnet"
-  es: "Si lo desactiva, las carpetas también dejarán de abrirse en Arke"
-  pt-BR: "Ao desativar, as pastas também deixam de abrir no Arke"
-  ja: "オフにすると、フォルダーを Arke で開く機能もオフになります"
-  ru: "Если выключить, папки также перестанут открываться в Arke"
-  fr: "Si vous désactivez cette option, les dossiers ne s'ouvriront plus dans Arke"
+  en: "Turning this off also stops opening folders in QHFileManager"
+  zh-TW: "關閉後，也會停止用 QHFileManager 開啟資料夾"
+  zh-CN: "关闭后，也会停止用 QHFileManager 打开文件夹"
+  de: "Ohne diese Option werden Ordner auch nicht mehr in QHFileManager geöffnet"
+  es: "Si lo desactiva, las carpetas también dejarán de abrirse en QHFileManager"
+  pt-BR: "Ao desativar, as pastas também deixam de abrir no QHFileManager"
+  ja: "オフにすると、フォルダーを QHFileManager で開く機能もオフになります"
+  ru: "Если выключить, папки также перестанут открываться в QHFileManager"
+  fr: "Si vous désactivez cette option, les dossiers ne s'ouvriront plus dans QHFileManager"
   ko: "끄면 폴더를 Arke에서 여는 기능도 꺼집니다"
 settings.keep_running_desc:
   en: "Opens faster next time"
@@ -2535,26 +2557,26 @@ settings.keep_running_desc:
   fr: "S'ouvre plus vite la fois suivante"
   ko: "다음에 더 빠르게 열립니다"
 settings.takeover:
-  en: "Open folders in Arke"
-  zh-TW: "用 Arke 開啟資料夾"
-  zh-CN: "用 Arke 打开文件夹"
-  de: Ordner in Arke öffnen
-  es: Abrir carpetas en Arke
-  pt-BR: Abrir pastas no Arke
-  ja: フォルダーを Arke で開く
-  ru: "Открывать папки в Arke"
-  fr: "Ouvrir les dossiers dans Arke"
+  en: "Open folders in QHFileManager"
+  zh-TW: "用 QHFileManager 開啟資料夾"
+  zh-CN: "用 QHFileManager 打开文件夹"
+  de: Ordner in QHFileManager öffnen
+  es: Abrir carpetas en QHFileManager
+  pt-BR: Abrir pastas no QHFileManager
+  ja: フォルダーを QHFileManager で開く
+  ru: "Открывать папки в QHFileManager"
+  fr: "Ouvrir les dossiers dans QHFileManager"
   ko: "Arke에서 폴더 열기"
 settings.takeover_desc:
-  en: "Folders other apps open, \"Show in folder\" included, open in Arke; turn it off to undo it"
-  zh-TW: "其他程式開的資料夾（含「在資料夾中顯示」）也用 Arke；關閉即還原"
-  zh-CN: "其他程序打开的文件夹（含“在文件夹中显示”）也用 Arke；关闭即还原"
-  de: "Ordner aus anderen Apps, auch „Im Ordner anzeigen“, öffnen in Arke; zum Rückgängigmachen ausschalten"
-  es: "Las carpetas que abren otras aplicaciones, también «Mostrar en carpeta», se abren en Arke; desactívelo para deshacerlo"
-  pt-BR: "Pastas abertas por outros aplicativos, incluindo \"Mostrar na pasta\", abrem no Arke; desative para desfazer"
-  ja: "他のアプリが開くフォルダー（「フォルダーを開く」を含む）も Arke で開きます。オフで元に戻ります"
-  ru: "Папки, которые открывают другие приложения, включая «Показать в папке», открываются в Arke; отключите, чтобы отменить"
-  fr: "Les dossiers ouverts par d'autres applications, « Afficher dans le dossier » compris, s'ouvrent dans Arke ; désactivez l'option pour annuler"
+  en: "Folders other apps open, \"Show in folder\" included, open in QHFileManager; turn it off to undo it"
+  zh-TW: "其他程式開的資料夾（含「在資料夾中顯示」）也用 QHFileManager；關閉即還原"
+  zh-CN: "其他程序打开的文件夹（含“在文件夹中显示”）也用 QHFileManager；关闭即还原"
+  de: "Ordner aus anderen Apps, auch „Im Ordner anzeigen“, öffnen in QHFileManager; zum Rückgängigmachen ausschalten"
+  es: "Las carpetas que abren otras aplicaciones, también «Mostrar en carpeta», se abren en QHFileManager; desactívelo para deshacerlo"
+  pt-BR: "Pastas abertas por outros aplicativos, incluindo \"Mostrar na pasta\", abrem no QHFileManager; desative para desfazer"
+  ja: "他のアプリが開くフォルダー（「フォルダーを開く」を含む）も QHFileManager で開きます。オフで元に戻ります"
+  ru: "Папки, которые открывают другие приложения, включая «Показать в папке», открываются в QHFileManager; отключите, чтобы отменить"
+  fr: "Les dossiers ouverts par d'autres applications, « Afficher dans le dossier » compris, s'ouvrent dans QHFileManager ; désactivez l'option pour annuler"
   ko: "다른 앱이 여는 폴더('폴더에서 보기' 포함)를 Arke에서 엽니다. 끄면 원래대로 돌아갑니다"
 settings.takeover_admin:
   en: "Programs run as administrator, like Task Manager, still open File Explorer"
@@ -2601,16 +2623,16 @@ settings.single_window_desc:
   fr: "Les dossiers ouverts depuis ailleurs s'ouvrent en onglets, pas dans de nouvelles fenêtres"
   ko: "다른 곳에서 연 폴더는 새 창이 아니라 탭으로 엽니다"
 settings.win_e:
-  en: "Win+E and the File Explorer icon open Arke too"
-  zh-TW: "Win+E 和檔案總管圖示也開 Arke"
-  zh-CN: "Win+E 和文件资源管理器图标也打开 Arke"
-  de: Win+E und das Datei-Explorer-Symbol öffnen ebenfalls Arke
-  es: Win+E y el icono del Explorador de archivos también abren Arke
-  pt-BR: Win+E e o ícone do Explorador de Arquivos também abrem o Arke
-  ja: Win+E とエクスプローラーのアイコンでも Arke を開く
-  ru: "Win+E и значок Проводника тоже открывают Arke"
-  fr: "Win+E et l'icône de l'Explorateur de fichiers ouvrent aussi Arke"
-  ko: "Win+E와 파일 탐색기 아이콘으로도 Arke 열기"
+  en: "Win+E and the File Explorer icon open QHFileManager too"
+  zh-TW: "Win+E 和檔案總管圖示也開 QHFileManager"
+  zh-CN: "Win+E 和文件资源管理器图标也打开 QHFileManager"
+  de: Win+E und das Datei-Explorer-Symbol öffnen ebenfalls QHFileManager
+  es: Win+E y el icono del Explorador de archivos también abren QHFileManager
+  pt-BR: Win+E e o ícone do Explorador de Arquivos também abrem o QHFileManager
+  ja: Win+E とエクスプローラーのアイコンでも QHFileManager を開く
+  ru: "Win+E и значок Проводника тоже открывают QHFileManager"
+  fr: "Win+E et l'icône de l'Explorateur de fichiers ouvrent aussi QHFileManager"
+  ko: "Win+E와 파일 탐색기 아이콘으로도 QHFileManager 열기"
 settings.win_e_desc:
   en: "Off: File Explorer you start yourself stays File Explorer"
   zh-TW: "關閉時，自己開的檔案總管仍是檔案總管"
@@ -2986,15 +3008,15 @@ settings.version_line:
   fr: "Version %{version}"
   ko: "버전 %{version}"
 settings.about_legal:
-  en: "Arke is free software under the AGPL-3.0 and comes with no warranty."
-  zh-TW: "Arke 是採用 AGPL-3.0 授權的自由軟體，不提供任何擔保。"
-  zh-CN: "Arke 是采用 AGPL-3.0 许可证的自由软件，不提供任何担保。"
-  de: Arke ist freie Software unter der AGPL-3.0 und wird ohne Gewährleistung bereitgestellt.
-  es: Arke es software libre bajo la AGPL-3.0 y se ofrece sin garantía.
-  pt-BR: O Arke é software livre sob a AGPL-3.0 e não oferece nenhuma garantia.
-  ja: Arke は AGPL-3.0 に基づくフリーソフトウェアで、無保証です。
-  ru: "Arke — свободное программное обеспечение по лицензии AGPL-3.0, поставляется без гарантий."
-  fr: "Arke est un logiciel libre sous licence AGPL-3.0 et est fourni sans aucune garantie."
+  en: "QHFileManager is free software under the AGPL-3.0 and comes with no warranty."
+  zh-TW: "QHFileManager 是採用 AGPL-3.0 授權的自由軟體，不提供任何擔保。"
+  zh-CN: "QHFileManager 是采用 AGPL-3.0 许可证的自由软件，不提供任何担保。"
+  de: QHFileManager ist freie Software unter der AGPL-3.0 und wird ohne Gewährleistung bereitgestellt.
+  es: QHFileManager es software libre bajo la AGPL-3.0 y se ofrece sin garantía.
+  pt-BR: O QHFileManager é software livre sob a AGPL-3.0 e não oferece nenhuma garantia.
+  ja: QHFileManager は AGPL-3.0 に基づくフリーソフトウェアで、無保証です。
+  ru: "QHFileManager — свободное программное обеспечение по лицензии AGPL-3.0, поставляется без гарантий."
+  fr: "QHFileManager est un logiciel libre sous licence AGPL-3.0 et est fourni sans aucune garantie."
   ko: "Arke는 AGPL-3.0에 따른 자유 소프트웨어이며 어떠한 보증도 제공하지 않습니다."
 settings.source_code:
   en: "Source code"
@@ -3041,16 +3063,16 @@ settings.settings_file:
   fr: "Fichier de paramètres"
   ko: "설정 파일"
 settings.version:
-  en: "Arke %{version}"
-  zh-TW: "Arke %{version}"
-  zh-CN: "Arke %{version}"
-  de: Arke %{version}
-  es: Arke %{version}
-  pt-BR: Arke %{version}
-  ja: Arke %{version}
-  ru: "Arke %{version}"
-  fr: "Arke %{version}"
-  ko: "Arke %{version}"
+  en: "QHFileManager %{version}"
+  zh-TW: "QHFileManager %{version}"
+  zh-CN: "QHFileManager %{version}"
+  de: QHFileManager %{version}
+  es: QHFileManager %{version}
+  pt-BR: QHFileManager %{version}
+  ja: QHFileManager %{version}
+  ru: "QHFileManager %{version}"
+  fr: "QHFileManager %{version}"
+  ko: "QHFileManager %{version}"
 settings.open_folder:
   en: Show settings file
   zh-TW: 開啟設定檔位置
@@ -3074,26 +3096,26 @@ settings.service:
   fr: "Mises à jour en direct (service en arrière-plan)"
   ko: "실시간 업데이트(백그라운드 서비스)"
 settings.service_desc:
-  en: "Changes made while Arke is closed are caught up too; needs administrator approval"
-  zh-TW: "Arke 關閉時的變更也會補上；需系統管理員同意"
-  zh-CN: "Arke 关闭时的更改也会补上；需要管理员批准"
-  de: "Auch Änderungen bei geschlossenem Arke werden nachgeholt; erfordert Administratorgenehmigung"
-  es: "También se ponen al día los cambios hechos con Arke cerrado; requiere aprobación de administrador"
-  pt-BR: "Alterações feitas com o Arke fechado também são recuperadas; requer aprovação de administrador"
-  ja: "Arke を閉じている間の変更も反映します。管理者の承認が必要です"
-  ru: "Изменения, сделанные при закрытом Arke, тоже учитываются; требуется разрешение администратора"
-  fr: "Les modifications effectuées pendant qu'Arke est fermé sont aussi rattrapées ; nécessite l'approbation d'un administrateur"
+  en: "Changes made while QHFileManager is closed are caught up too; needs administrator approval"
+  zh-TW: "QHFileManager 關閉時的變更也會補上；需系統管理員同意"
+  zh-CN: "QHFileManager 关闭时的更改也会补上；需要管理员批准"
+  de: "Auch Änderungen bei geschlossenem QHFileManager werden nachgeholt; erfordert Administratorgenehmigung"
+  es: "También se ponen al día los cambios hechos con QHFileManager cerrado; requiere aprobación de administrador"
+  pt-BR: "Alterações feitas com o QHFileManager fechado também são recuperadas; requer aprovação de administrador"
+  ja: "QHFileManager を閉じている間の変更も反映します。管理者の承認が必要です"
+  ru: "Изменения, сделанные при закрытом QHFileManager, тоже учитываются; требуется разрешение администратора"
+  fr: "Les modifications effectuées pendant qu'QHFileManager est fermé sont aussi rattrapées ; nécessite l'approbation d'un administrateur"
   ko: "Arke가 닫혀 있는 동안의 변경 사항도 반영합니다. 관리자 승인이 필요합니다"
 settings.service_outdated:
-  en: "Installed with another version of Arke, so it misses this version's improvements. Update it to match; needs administrator approval."
-  zh-TW: "是用另一個版本的 Arke 安裝的，沒有這個版本的改進。請更新成相同版本；需要系統管理員同意。"
-  zh-CN: "是用另一个版本的 Arke 安装的，没有这个版本的改进。请更新成相同版本；需要管理员批准。"
-  de: Mit einer anderen Arke-Version installiert und deshalb ohne die Verbesserungen dieser Version. Aktualisieren Sie ihn; erfordert Administratorgenehmigung.
-  es: Instalado con otra versión de Arke, por lo que no tiene las mejoras de esta versión. Actualícelo para que coincida; requiere aprobación de administrador.
-  pt-BR: Instalado com outra versão do Arke, por isso não tem as melhorias desta versão. Atualize para corresponder; requer aprovação de administrador.
-  ja: 別のバージョンの Arke でインストールされているため、このバージョンの改善が反映されません。更新して合わせてください。管理者の承認が必要です。
-  ru: "Установлена с другой версией Arke, поэтому в ней нет улучшений этой версии. Обновите ее; требуется разрешение администратора."
-  fr: "Installé avec une autre version d'Arke, il ne bénéficie donc pas des améliorations de cette version. Mettez-le à jour pour qu'il corresponde ; nécessite l'approbation d'un administrateur."
+  en: "Installed with another version of QHFileManager, so it misses this version's improvements. Update it to match; needs administrator approval."
+  zh-TW: "是用另一個版本的 QHFileManager 安裝的，沒有這個版本的改進。請更新成相同版本；需要系統管理員同意。"
+  zh-CN: "是用另一个版本的 QHFileManager 安装的，没有这个版本的改进。请更新成相同版本；需要管理员批准。"
+  de: Mit einer anderen QHFileManager-Version installiert und deshalb ohne die Verbesserungen dieser Version. Aktualisieren Sie ihn; erfordert Administratorgenehmigung.
+  es: Instalado con otra versión de QHFileManager, por lo que no tiene las mejoras de esta versión. Actualícelo para que coincida; requiere aprobación de administrador.
+  pt-BR: Instalado com outra versão do QHFileManager, por isso não tem as melhorias desta versão. Atualize para corresponder; requer aprovação de administrador.
+  ja: 別のバージョンの QHFileManager でインストールされているため、このバージョンの改善が反映されません。更新して合わせてください。管理者の承認が必要です。
+  ru: "Установлена с другой версией QHFileManager, поэтому в ней нет улучшений этой версии. Обновите ее; требуется разрешение администратора."
+  fr: "Installé avec une autre version d'QHFileManager, il ne bénéficie donc pas des améliorations de cette version. Mettez-le à jour pour qu'il corresponde ; nécessite l'approbation d'un administrateur."
   ko: "다른 버전의 Arke로 설치되어 이 버전의 개선 사항이 반영되지 않습니다. 업데이트하여 맞추세요. 관리자 승인이 필요합니다."
 settings.service_update:
   en: Update
@@ -3560,28 +3582,28 @@ settings.expand_more_options_desc:
   ko: "Windows 및 다른 프로그램의 항목을 읽는 대로 주 메뉴의 구분선 아래에 추가합니다"
 # ─── Start menu (Settings > Startup, first-run card)
 settings.start_menu:
-  en: "Show Arke in the Start menu"
-  zh-TW: "在開始功能表顯示 Arke"
-  zh-CN: "在开始菜单中显示 Arke"
-  de: Arke im Startmenü anzeigen
-  es: Mostrar Arke en el menú Inicio
-  pt-BR: Mostrar o Arke no menu Iniciar
-  ja: スタート メニューに Arke を表示
-  ru: "Показывать Arke в меню «Пуск»"
-  fr: "Afficher Arke dans le menu Démarrer"
-  ko: "시작 메뉴에 Arke 표시"
+  en: "Show QHFileManager in the Start menu"
+  zh-TW: "在開始功能表顯示 QHFileManager"
+  zh-CN: "在开始菜单中显示 QHFileManager"
+  de: QHFileManager im Startmenü anzeigen
+  es: Mostrar QHFileManager en el menú Inicio
+  pt-BR: Mostrar o QHFileManager no menu Iniciar
+  ja: スタート メニューに QHFileManager を表示
+  ru: "Показывать QHFileManager в меню «Пуск»"
+  fr: "Afficher QHFileManager dans le menu Démarrer"
+  ko: "시작 메뉴에 QHFileManager 표시"
 # ─── Uninstall (Settings > About, arke --uninstall)
 uninstall.title:
-  en: "Remove Arke from this PC"
-  zh-TW: "從這台電腦移除 Arke"
-  zh-CN: "从这台电脑卸载 Arke"
-  de: Arke von diesem PC entfernen
-  es: Quitar Arke de este equipo
-  pt-BR: Remover o Arke deste computador
-  ja: この PC から Arke を削除
-  ru: "Удалить Arke с этого компьютера"
-  fr: "Supprimer Arke de ce PC"
-  ko: "이 PC에서 Arke 제거"
+  en: "Remove QHFileManager from this PC"
+  zh-TW: "從這台電腦移除 QHFileManager"
+  zh-CN: "从这台电脑卸载 QHFileManager"
+  de: QHFileManager von diesem PC entfernen
+  es: Quitar QHFileManager de este equipo
+  pt-BR: Remover o QHFileManager deste computador
+  ja: この PC から QHFileManager を削除
+  ru: "Удалить QHFileManager с этого компьютера"
+  fr: "Supprimer QHFileManager de ce PC"
+  ko: "이 PC에서 QHFileManager 제거"
 uninstall.desc:
   en: "Removes the program, its shortcuts and everything it saved"
   zh-TW: "移除程式、捷徑和它存下的所有資料"
@@ -3605,15 +3627,15 @@ uninstall.button:
   fr: "Supprimer…"
   ko: "제거…"
 uninstall.confirm_title:
-  en: "Remove Arke from this PC?"
-  zh-TW: "要從這台電腦移除 Arke 嗎？"
-  zh-CN: "要从这台电脑卸载 Arke 吗？"
-  de: Arke von diesem PC entfernen?
-  es: "¿Quitar Arke de este equipo?"
-  pt-BR: Remover o Arke deste computador?
-  ja: この PC から Arke を削除しますか?
-  ru: "Удалить Arke с этого компьютера?"
-  fr: "Supprimer Arke de ce PC ?"
+  en: "Remove QHFileManager from this PC?"
+  zh-TW: "要從這台電腦移除 QHFileManager 嗎？"
+  zh-CN: "要从这台电脑卸载 QHFileManager 吗？"
+  de: QHFileManager von diesem PC entfernen?
+  es: "¿Quitar QHFileManager de este equipo?"
+  pt-BR: Remover o QHFileManager deste computador?
+  ja: この PC から QHFileManager を削除しますか?
+  ru: "Удалить QHFileManager с этого компьютера?"
+  fr: "Supprimer QHFileManager de ce PC ?"
   ko: "이 PC에서 Arke를 제거하시겠습니까?"
 uninstall.intro:
   en: "This removes:"
@@ -3660,27 +3682,27 @@ uninstall.uac_note:
   fr: "Windows demandera l'approbation d'un administrateur pour supprimer le service de recherche."
   ko: "검색 서비스를 제거하려면 Windows에서 관리자 승인을 요청합니다."
 uninstall.closes_note:
-  en: "Arke closes now, finishes in the background and then shows what was removed."
-  zh-TW: "Arke 會先關閉，在背景完成後顯示移除了哪些項目。"
-  zh-CN: "Arke 会先关闭，在后台完成后显示删除了哪些内容。"
-  de: Arke wird jetzt geschlossen, beendet den Vorgang im Hintergrund und zeigt dann an, was entfernt wurde.
-  es: Arke se cierra ahora, termina en segundo plano y luego muestra lo que se quitó.
-  pt-BR: O Arke fecha agora, termina em segundo plano e depois mostra o que foi removido.
-  ja: Arke は今すぐ閉じ、バックグラウンドで処理を完了してから、削除した内容を表示します。
-  ru: "Arke закроется, завершит удаление в фоне и затем покажет, что было удалено."
-  fr: "Arke se ferme maintenant, termine en arrière-plan puis affiche ce qui a été supprimé."
+  en: "QHFileManager closes now, finishes in the background and then shows what was removed."
+  zh-TW: "QHFileManager 會先關閉，在背景完成後顯示移除了哪些項目。"
+  zh-CN: "QHFileManager 会先关闭，在后台完成后显示删除了哪些内容。"
+  de: QHFileManager wird jetzt geschlossen, beendet den Vorgang im Hintergrund und zeigt dann an, was entfernt wurde.
+  es: QHFileManager se cierra ahora, termina en segundo plano y luego muestra lo que se quitó.
+  pt-BR: O QHFileManager fecha agora, termina em segundo plano e depois mostra o que foi removido.
+  ja: QHFileManager は今すぐ閉じ、バックグラウンドで処理を完了してから、削除した内容を表示します。
+  ru: "QHFileManager закроется, завершит удаление в фоне и затем покажет, что было удалено."
+  fr: "QHFileManager se ferme maintenant, termine en arrière-plan puis affiche ce qui a été supprimé."
   ko: "Arke가 지금 닫히고 백그라운드에서 작업을 마친 다음 제거된 항목을 표시합니다."
 uninstall.ok:
-  en: "Remove Arke"
-  zh-TW: "移除 Arke"
-  zh-CN: "卸载 Arke"
-  de: Arke entfernen
-  es: Quitar Arke
-  pt-BR: Remover o Arke
-  ja: Arke を削除
-  ru: "Удалить Arke"
-  fr: "Supprimer Arke"
-  ko: "Arke 제거"
+  en: "Remove QHFileManager"
+  zh-TW: "移除 QHFileManager"
+  zh-CN: "卸载 QHFileManager"
+  de: QHFileManager entfernen
+  es: Quitar QHFileManager
+  pt-BR: Remover o QHFileManager
+  ja: QHFileManager を削除
+  ru: "Удалить QHFileManager"
+  fr: "Supprimer QHFileManager"
+  ko: "QHFileManager 제거"
 uninstall.start_failed:
   en: "Couldn't start the removal: %{error}"
   zh-TW: "無法開始移除：%{error}"
@@ -3693,16 +3715,16 @@ uninstall.start_failed:
   fr: "Impossible de lancer la suppression : %{error}"
   ko: "제거를 시작할 수 없습니다: %{error}"
 uninstall.step_quit:
-  en: "Close Arke"
-  zh-TW: "關閉 Arke"
-  zh-CN: "关闭 Arke"
-  de: Arke schließen
-  es: Cerrar Arke
-  pt-BR: Fechar o Arke
-  ja: Arke を閉じる
-  ru: "Закрытие Arke"
-  fr: "Fermer Arke"
-  ko: "Arke 닫기"
+  en: "Close QHFileManager"
+  zh-TW: "關閉 QHFileManager"
+  zh-CN: "关闭 QHFileManager"
+  de: QHFileManager schließen
+  es: Cerrar QHFileManager
+  pt-BR: Fechar o QHFileManager
+  ja: QHFileManager を閉じる
+  ru: "Закрытие QHFileManager"
+  fr: "Fermer QHFileManager"
+  ko: "QHFileManager 닫기"
 uninstall.step_service:
   en: "The search service"
   zh-TW: "搜尋服務"
@@ -3715,15 +3737,15 @@ uninstall.step_service:
   fr: "Le service de recherche"
   ko: "검색 서비스"
 uninstall.step_takeover:
-  en: "\"Open folders in Arke\" (folders open in File Explorer again)"
-  zh-TW: "「在 Arke 開啟資料夾」（資料夾改回由檔案總管開啟）"
-  zh-CN: "“在 Arke 中打开文件夹”（文件夹改回由文件资源管理器打开）"
-  de: "„Ordner in Arke öffnen“ (Ordner öffnen sich wieder im Datei-Explorer)"
-  es: "«Abrir carpetas en Arke» (las carpetas vuelven a abrirse en el Explorador de archivos)"
-  pt-BR: "\"Abrir pastas no Arke\" (as pastas voltam a abrir no Explorador de Arquivos)"
-  ja: "「フォルダーを Arke で開く」（フォルダーは再びエクスプローラーで開きます）"
-  ru: "«Открывать папки в Arke» (папки снова будут открываться в Проводнике)"
-  fr: "« Ouvrir les dossiers dans Arke » (les dossiers s'ouvrent à nouveau dans l'Explorateur de fichiers)"
+  en: "\"Open folders in QHFileManager\" (folders open in File Explorer again)"
+  zh-TW: "「在 QHFileManager 開啟資料夾」（資料夾改回由檔案總管開啟）"
+  zh-CN: "“在 QHFileManager 中打开文件夹”（文件夹改回由文件资源管理器打开）"
+  de: "„Ordner in QHFileManager öffnen“ (Ordner öffnen sich wieder im Datei-Explorer)"
+  es: "«Abrir carpetas en QHFileManager» (las carpetas vuelven a abrirse en el Explorador de archivos)"
+  pt-BR: "\"Abrir pastas no QHFileManager\" (as pastas voltam a abrir no Explorador de Arquivos)"
+  ja: "「フォルダーを QHFileManager で開く」（フォルダーは再びエクスプローラーで開きます）"
+  ru: "«Открывать папки в QHFileManager» (папки снова будут открываться в Проводнике)"
+  fr: "« Ouvrir les dossiers dans QHFileManager » (les dossiers s'ouvrent à nouveau dans l'Explorateur de fichiers)"
   ko: "'Arke에서 폴더 열기'(폴더가 다시 파일 탐색기에서 열립니다)"
 uninstall.step_start_menu:
   en: "The Start menu shortcut"
@@ -3737,15 +3759,15 @@ uninstall.step_start_menu:
   fr: "Le raccourci du menu Démarrer"
   ko: "시작 메뉴 바로 가기"
 uninstall.step_startup:
-  en: "The shortcut that starts Arke when you sign in"
-  zh-TW: "登入時啟動 Arke 的捷徑"
-  zh-CN: "登录时启动 Arke 的快捷方式"
-  de: Die Verknüpfung, die Arke bei der Anmeldung startet
-  es: El acceso directo que inicia Arke al iniciar sesión
-  pt-BR: O atalho que inicia o Arke ao entrar no Windows
-  ja: サインイン時に Arke を起動するショートカット
-  ru: "Ярлык, запускающий Arke при входе в систему"
-  fr: "Le raccourci qui lance Arke à l'ouverture de session"
+  en: "The shortcut that starts QHFileManager when you sign in"
+  zh-TW: "登入時啟動 QHFileManager 的捷徑"
+  zh-CN: "登录时启动 QHFileManager 的快捷方式"
+  de: Die Verknüpfung, die QHFileManager bei der Anmeldung startet
+  es: El acceso directo que inicia QHFileManager al iniciar sesión
+  pt-BR: O atalho que inicia o QHFileManager ao entrar no Windows
+  ja: サインイン時に QHFileManager を起動するショートカット
+  ru: "Ярлык, запускающий QHFileManager при входе в систему"
+  fr: "Le raccourci qui lance QHFileManager à l'ouverture de session"
   ko: "로그인할 때 Arke를 시작하는 바로 가기"
 uninstall.step_passwords:
   en: "Saved SFTP and WebDAV passwords"
@@ -3847,37 +3869,37 @@ uninstall.step_keep_exe:
   fr: "Le programme reste, car %{manager} l'a installé : supprimez-le avec %{command}"
   ko: "%{manager}에서 설치했으므로 프로그램은 남겨 둡니다. %{command}(으)로 제거하세요"
 uninstall.step_leave_to_setup:
-  en: "The program files, Start menu shortcut and entry in Settings › Apps go with Arke's uninstaller"
-  zh-TW: "程式檔案、開始功能表捷徑和「設定 › 應用程式」裡的項目，由 Arke 的解除安裝程式移除"
-  zh-CN: "程序文件、开始菜单快捷方式和“设置 › 应用”中的条目，由 Arke 的卸载程序移除"
-  de: Die Programmdateien, die Startmenü-Verknüpfung und der Eintrag unter Einstellungen › Apps werden vom Deinstallationsprogramm von Arke entfernt
-  es: Los archivos del programa, el acceso directo del menú Inicio y la entrada en Configuración › Aplicaciones se quitan con el desinstalador de Arke
-  pt-BR: Os arquivos do programa, o atalho do menu Iniciar e a entrada em Configurações › Aplicativos saem com o desinstalador do Arke
-  ja: プログラム ファイル、スタート メニューのショートカット、[設定] › [アプリ] の項目は、Arke のアンインストーラーで削除されます
-  ru: "Файлы программы, ярлык в меню «Пуск» и запись в Параметры › Приложения удаляются деинсталлятором Arke"
-  fr: "Les fichiers du programme, le raccourci du menu Démarrer et l'entrée dans Paramètres › Applications sont supprimés avec le désinstallateur d'Arke"
-  ko: "프로그램 파일, 시작 메뉴 바로 가기, 설정 › 앱의 항목은 Arke 제거 프로그램에서 제거됩니다"
+  en: "The program files, Start menu shortcut and entry in Settings › Apps go with QHFileManager's uninstaller"
+  zh-TW: "程式檔案、開始功能表捷徑和「設定 › 應用程式」裡的項目，由 QHFileManager 的解除安裝程式移除"
+  zh-CN: "程序文件、开始菜单快捷方式和“设置 › 应用”中的条目，由 QHFileManager 的卸载程序移除"
+  de: Die Programmdateien, die Startmenü-Verknüpfung und der Eintrag unter Einstellungen › Apps werden vom Deinstallationsprogramm von QHFileManager entfernt
+  es: Los archivos del programa, el acceso directo del menú Inicio y la entrada en Configuración › Aplicaciones se quitan con el desinstalador de QHFileManager
+  pt-BR: Os arquivos do programa, o atalho do menu Iniciar e a entrada em Configurações › Aplicativos saem com o desinstalador do QHFileManager
+  ja: プログラム ファイル、スタート メニューのショートカット、[設定] › [アプリ] の項目は、QHFileManager のアンインストーラーで削除されます
+  ru: "Файлы программы, ярлык в меню «Пуск» и запись в Параметры › Приложения удаляются деинсталлятором QHFileManager"
+  fr: "Les fichiers du programme, le raccourci du menu Démarrer et l'entrée dans Paramètres › Applications sont supprimés avec le désinstallateur d'QHFileManager"
+  ko: "프로그램 파일, 시작 메뉴 바로 가기, 설정 › 앱의 항목은 QHFileManager 제거 프로그램에서 제거됩니다"
 uninstall.step_keep_shared:
-  en: "Another Arke stays at %{path}, so the search service, settings, saved passwords and index are kept for it"
-  zh-TW: "另一份 Arke 還在（%{path}），所以搜尋服務、設定、儲存的密碼和索引都留給它"
-  zh-CN: "另一份 Arke 还在（%{path}），所以搜索服务、设置、保存的密码和索引都留给它"
-  de: Ein anderes Arke bleibt unter %{path}, daher werden Suchdienst, Einstellungen, gespeicherte Kennwörter und Index dafür beibehalten
-  es: Otro Arke permanece en %{path}, por lo que se conservan para él el servicio de búsqueda, la configuración, las contraseñas guardadas y el índice
-  pt-BR: Outro Arke permanece em %{path}, então o serviço de pesquisa, as configurações, as senhas salvas e o índice são mantidos para ele
-  ja: 別の Arke が %{path} に残っているため、検索サービス、設定、保存したパスワード、インデックスはそちら用に残します
-  ru: "Другая копия Arke остается в %{path}, поэтому служба поиска, параметры, сохраненные пароли и индекс сохраняются для нее"
-  fr: "Un autre Arke reste dans %{path} ; le service de recherche, les paramètres, les mots de passe enregistrés et l'index sont donc conservés pour lui"
+  en: "Another QHFileManager stays at %{path}, so the search service, settings, saved passwords and index are kept for it"
+  zh-TW: "另一份 QHFileManager 還在（%{path}），所以搜尋服務、設定、儲存的密碼和索引都留給它"
+  zh-CN: "另一份 QHFileManager 还在（%{path}），所以搜索服务、设置、保存的密码和索引都留给它"
+  de: Ein anderes QHFileManager bleibt unter %{path}, daher werden Suchdienst, Einstellungen, gespeicherte Kennwörter und Index dafür beibehalten
+  es: Otro QHFileManager permanece en %{path}, por lo que se conservan para él el servicio de búsqueda, la configuración, las contraseñas guardadas y el índice
+  pt-BR: Outro QHFileManager permanece em %{path}, então o serviço de pesquisa, as configurações, as senhas salvas e o índice são mantidos para ele
+  ja: 別の QHFileManager が %{path} に残っているため、検索サービス、設定、保存したパスワード、インデックスはそちら用に残します
+  ru: "Другая копия QHFileManager остается в %{path}, поэтому служба поиска, параметры, сохраненные пароли и индекс сохраняются для нее"
+  fr: "Un autre QHFileManager reste dans %{path} ; le service de recherche, les paramètres, les mots de passe enregistrés et l'index sont donc conservés pour lui"
   ko: "다른 Arke가 %{path}에 남아 있으므로 검색 서비스, 설정, 저장된 암호, 인덱스는 그쪽을 위해 남겨 둡니다"
 uninstall.other_running:
-  en: "the Arke running now is another copy (%{path}), left open"
-  zh-TW: "正在執行的是另一份 Arke（%{path}），保持開著"
-  zh-CN: "正在运行的是另一份 Arke（%{path}），保持打开"
-  de: Das jetzt laufende Arke ist eine andere Kopie (%{path}) und bleibt geöffnet
-  es: el Arke en ejecución es otra copia (%{path}), se deja abierto
-  pt-BR: o Arke em execução agora é outra cópia (%{path}), deixada aberta
-  ja: 現在実行中の Arke は別のコピー (%{path}) のため、開いたままにします
-  ru: "сейчас запущена другая копия Arke (%{path}), она оставлена открытой"
-  fr: "l'Arke en cours d'exécution est une autre copie (%{path}), laissée ouverte"
+  en: "the QHFileManager running now is another copy (%{path}), left open"
+  zh-TW: "正在執行的是另一份 QHFileManager（%{path}），保持開著"
+  zh-CN: "正在运行的是另一份 QHFileManager（%{path}），保持打开"
+  de: Das jetzt laufende QHFileManager ist eine andere Kopie (%{path}) und bleibt geöffnet
+  es: el QHFileManager en ejecución es otra copia (%{path}), se deja abierto
+  pt-BR: o QHFileManager em execução agora é outra cópia (%{path}), deixada aberta
+  ja: 現在実行中の QHFileManager は別のコピー (%{path}) のため、開いたままにします
+  ru: "сейчас запущена другая копия QHFileManager (%{path}), она оставлена открытой"
+  fr: "l'QHFileManager en cours d'exécution est une autre copie (%{path}), laissée ouverte"
   ko: "현재 실행 중인 Arke는 다른 복사본(%{path})이므로 열어 둡니다"
 uninstall.none:
   en: "nothing to remove"
@@ -3913,26 +3935,26 @@ uninstall.passwords_removed_other:
   fr: "%{count} supprimés"
   ko: "%{count}개 제거됨"
 uninstall.exe_later:
-  en: "deleted as soon as Arke has closed"
-  zh-TW: "Arke 關閉後就會刪除"
-  zh-CN: "Arke 关闭后即删除"
-  de: wird gelöscht, sobald Arke geschlossen ist
-  es: se elimina en cuanto Arke se cierre
-  pt-BR: excluído assim que o Arke fechar
-  ja: Arke を閉じた後すぐに削除されます
-  ru: "будет удалено сразу после закрытия Arke"
-  fr: "supprimé dès qu'Arke sera fermé"
+  en: "deleted as soon as QHFileManager has closed"
+  zh-TW: "QHFileManager 關閉後就會刪除"
+  zh-CN: "QHFileManager 关闭后即删除"
+  de: wird gelöscht, sobald QHFileManager geschlossen ist
+  es: se elimina en cuanto QHFileManager se cierre
+  pt-BR: excluído assim que o QHFileManager fechar
+  ja: QHFileManager を閉じた後すぐに削除されます
+  ru: "будет удалено сразу после закрытия QHFileManager"
+  fr: "supprimé dès qu'QHFileManager sera fermé"
   ko: "Arke를 닫는 즉시 삭제됩니다"
 uninstall.still_running:
-  en: "Arke is still running; close it and try again"
-  zh-TW: "Arke 還在執行，請關閉後再試一次"
-  zh-CN: "Arke 仍在运行，请关闭后再试一次"
-  de: Arke läuft noch; schließen Sie es und versuchen Sie es erneut
-  es: Arke sigue en ejecución; ciérrelo y vuelva a intentarlo
-  pt-BR: O Arke ainda está em execução; feche-o e tente novamente
-  ja: Arke がまだ実行中です。閉じてからもう一度お試しください
-  ru: "Arke еще работает; закройте его и повторите попытку"
-  fr: "Arke est toujours en cours d'exécution ; fermez-le et réessayez"
+  en: "QHFileManager is still running; close it and try again"
+  zh-TW: "QHFileManager 還在執行，請關閉後再試一次"
+  zh-CN: "QHFileManager 仍在运行，请关闭后再试一次"
+  de: QHFileManager läuft noch; schließen Sie es und versuchen Sie es erneut
+  es: QHFileManager sigue en ejecución; ciérrelo y vuelva a intentarlo
+  pt-BR: O QHFileManager ainda está em execução; feche-o e tente novamente
+  ja: QHFileManager がまだ実行中です。閉じてからもう一度お試しください
+  ru: "QHFileManager еще работает; закройте его и повторите попытку"
+  fr: "QHFileManager est toujours en cours d'exécution ; fermez-le et réessayez"
   ko: "Arke가 아직 실행 중입니다. 닫은 다음 다시 시도하세요"
 uninstall.exit_code:
   en: "not removed (exit code %{code})"
@@ -3957,37 +3979,37 @@ uninstall.settings_unreadable:
   fr: "le fichier de paramètres n'a pas pu être lu, le paramètre est donc laissé tel quel"
   ko: "설정 파일을 읽을 수 없어 설정을 그대로 두었습니다"
 uninstall.refused:
-  en: "not deleted, %{path} is not Arke's own folder"
-  zh-TW: "沒有刪除，%{path} 不是 Arke 自己的資料夾"
-  zh-CN: "未删除，%{path} 不是 Arke 自己的文件夹"
-  de: nicht gelöscht, %{path} ist nicht der eigene Ordner von Arke
-  es: no se eliminó, %{path} no es la carpeta propia de Arke
-  pt-BR: não excluído, %{path} não é a pasta própria do Arke
-  ja: "%{path} は Arke 自身のフォルダーではないため、削除しませんでした"
-  ru: "не удалено, %{path} — не собственная папка Arke"
-  fr: "non supprimé, %{path} n'est pas le dossier d'Arke"
-  ko: "%{path}은(는) Arke 자체의 폴더가 아니므로 삭제하지 않았습니다"
+  en: "not deleted, %{path} is not QHFileManager's own folder"
+  zh-TW: "沒有刪除，%{path} 不是 QHFileManager 自己的資料夾"
+  zh-CN: "未删除，%{path} 不是 QHFileManager 自己的文件夹"
+  de: nicht gelöscht, %{path} ist nicht der eigene Ordner von QHFileManager
+  es: no se eliminó, %{path} no es la carpeta propia de QHFileManager
+  pt-BR: não excluído, %{path} não é a pasta própria do QHFileManager
+  ja: "%{path} は QHFileManager 自身のフォルダーではないため、削除しませんでした"
+  ru: "не удалено, %{path} — не собственная папка QHFileManager"
+  fr: "non supprimé, %{path} n'est pas le dossier d'QHFileManager"
+  ko: "%{path}은(는) QHFileManager 자체의 폴더가 아니므로 삭제하지 않았습니다"
 uninstall.summary_ok:
-  en: "Arke was removed from this PC."
-  zh-TW: "已從這台電腦移除 Arke。"
-  zh-CN: "已从这台电脑卸载 Arke。"
-  de: Arke wurde von diesem PC entfernt.
-  es: Arke se quitó de este equipo.
-  pt-BR: O Arke foi removido deste computador.
-  ja: この PC から Arke を削除しました。
-  ru: "Arke удален с этого компьютера."
-  fr: "Arke a été supprimé de ce PC."
+  en: "QHFileManager was removed from this PC."
+  zh-TW: "已從這台電腦移除 QHFileManager。"
+  zh-CN: "已从这台电脑卸载 QHFileManager。"
+  de: QHFileManager wurde von diesem PC entfernt.
+  es: QHFileManager se quitó de este equipo.
+  pt-BR: O QHFileManager foi removido deste computador.
+  ja: この PC から QHFileManager を削除しました。
+  ru: "QHFileManager удален с этого компьютера."
+  fr: "QHFileManager a été supprimé de ce PC."
   ko: "이 PC에서 Arke를 제거했습니다."
 uninstall.summary_failed:
-  en: "Arke was removed, but some steps didn't go through:"
-  zh-TW: "Arke 已移除，但有些步驟沒有完成："
-  zh-CN: "Arke 已卸载，但有些步骤没有完成："
-  de: "Arke wurde entfernt, aber einige Schritte sind fehlgeschlagen:"
-  es: "Arke se quitó, pero algunos pasos no se completaron:"
-  pt-BR: "O Arke foi removido, mas algumas etapas não foram concluídas:"
-  ja: "Arke を削除しましたが、完了しなかった手順があります:"
-  ru: "Arke удален, но некоторые шаги не выполнены:"
-  fr: "Arke a été supprimé, mais certaines étapes n'ont pas abouti :"
+  en: "QHFileManager was removed, but some steps didn't go through:"
+  zh-TW: "QHFileManager 已移除，但有些步驟沒有完成："
+  zh-CN: "QHFileManager 已卸载，但有些步骤没有完成："
+  de: "QHFileManager wurde entfernt, aber einige Schritte sind fehlgeschlagen:"
+  es: "QHFileManager se quitó, pero algunos pasos no se completaron:"
+  pt-BR: "O QHFileManager foi removido, mas algumas etapas não foram concluídas:"
+  ja: "QHFileManager を削除しましたが、完了しなかった手順があります:"
+  ru: "QHFileManager удален, но некоторые шаги не выполнены:"
+  fr: "QHFileManager a été supprimé, mais certaines étapes n'ont pas abouti :"
   ko: "Arke를 제거했지만 일부 단계는 완료되지 않았습니다:"
 # ─── Report a problem: privacy
 report.mask_names:
@@ -4531,15 +4553,15 @@ settings.reset_all_title_other:
   fr: "Rétablir la valeur par défaut de %{count} paramètres ?"
   ko: "설정 %{count}개를 기본값으로 되돌리시겠습니까?"
 settings.reset_all_message:
-  en: "Appearance, browsing, tabs and the other settings go back to their defaults. Your favorites, context menu, keyboard shortcuts, the folders left out of search and how Arke works with Windows (opening folders, Win+E, the Start menu, starting at sign-in, running in the background) stay as they are."
+  en: "Appearance, browsing, tabs and the other settings go back to their defaults. Your favorites, context menu, keyboard shortcuts, the folders left out of search and how QHFileManager works with Windows (opening folders, Win+E, the Start menu, starting at sign-in, running in the background) stay as they are."
   zh-TW: "外觀、瀏覽、分頁等設定會回到預設。最愛、右鍵選單、快速鍵、搜尋排除的資料夾，以及與 Windows 的整合（開啟資料夾、Win+E、開始功能表、登入時啟動、背景執行）不會變。"
   zh-CN: "外观、浏览、标签页等设置会恢复默认。收藏夹、右键菜单、快捷键、搜索排除的文件夹，以及与 Windows 的集成（打开文件夹、Win+E、开始菜单、登录时启动、后台运行）不会变。"
   de: "Darstellung, Durchsuchen, Registerkarten und die übrigen Einstellungen werden zurückgesetzt. Favoriten, Kontextmenü, Tastenkombinationen, die von der Suche ausgeschlossenen Ordner und die Einbindung in Windows (Ordner öffnen, Win+E, Startmenü, Start bei der Anmeldung, Ausführung im Hintergrund) bleiben, wie sie sind."
   es: "La apariencia, la exploración, las pestañas y los demás ajustes vuelven a sus valores predeterminados. Sus favoritos, el menú contextual, los métodos abreviados, las carpetas excluidas de la búsqueda y la integración con Windows (abrir carpetas, Win+E, el menú Inicio, iniciar al iniciar sesión, ejecutarse en segundo plano) no cambian."
   pt-BR: "Aparência, navegação, guias e as demais configurações voltam ao padrão. Seus favoritos, o menu de contexto, os atalhos de teclado, as pastas excluídas da pesquisa e a integração com o Windows (abrir pastas, Win+E, menu Iniciar, iniciar ao entrar, executar em segundo plano) continuam como estão."
   ja: "外観、閲覧、タブなどの設定が既定に戻ります。お気に入り、コンテキスト メニュー、キーボード ショートカット、検索から除外したフォルダー、Windows との統合（フォルダーを開く、Win+E、スタート メニュー、サインイン時に起動、バックグラウンドで実行）は変わりません。"
-  ru: "Оформление, просмотр, вкладки и остальные параметры вернутся к значениям по умолчанию. Избранное, контекстное меню, сочетания клавиш, папки, исключенные из поиска, и способ работы Arke с Windows (открытие папок, Win+E, меню «Пуск», запуск при входе, работа в фоне) останутся как есть."
-  fr: "L'apparence, la navigation, les onglets et les autres paramètres reviennent à leurs valeurs par défaut. Vos favoris, le menu contextuel, les raccourcis clavier, les dossiers exclus de la recherche et la façon dont Arke fonctionne avec Windows (ouverture des dossiers, Win+E, menu Démarrer, démarrage à l'ouverture de session, exécution en arrière-plan) restent tels quels."
+  ru: "Оформление, просмотр, вкладки и остальные параметры вернутся к значениям по умолчанию. Избранное, контекстное меню, сочетания клавиш, папки, исключенные из поиска, и способ работы QHFileManager с Windows (открытие папок, Win+E, меню «Пуск», запуск при входе, работа в фоне) останутся как есть."
+  fr: "L'apparence, la navigation, les onglets et les autres paramètres reviennent à leurs valeurs par défaut. Vos favoris, le menu contextuel, les raccourcis clavier, les dossiers exclus de la recherche et la façon dont QHFileManager fonctionne avec Windows (ouverture des dossiers, Win+E, menu Démarrer, démarrage à l'ouverture de session, exécution en arrière-plan) restent tels quels."
   ko: "모양, 탐색, 탭 등의 설정이 기본값으로 돌아갑니다. 즐겨찾기, 바로 가기 메뉴, 키보드 바로 가기, 검색에서 제외한 폴더, Windows와의 연동 방식(폴더 열기, Win+E, 시작 메뉴, 로그인할 때 시작, 백그라운드 실행)은 그대로 유지됩니다."
 settings.reset_page_one:
   en: "Reset this page (1 changed)"

@@ -329,13 +329,16 @@ impl From<Tint> for String {
     }
 }
 
-/// Background of the dark theme: near-black (since 0.5) or the gray of Arke 0.4 and earlier.
+/// Background of the dark theme: near-black (since 0.5), the gray of Arke 0.4 and earlier, or
+/// pure black (AMOLED).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum DarkShade {
     #[default]
     Black,
     Gray,
+    /// Pure black, as on an AMOLED screen; the window is solid (no Mica) so nothing grays it.
+    Amoled,
 }
 
 /// Window background material. Mica, Mica Alt and Acrylic need Windows 11; everything else is

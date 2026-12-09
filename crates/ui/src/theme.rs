@@ -756,6 +756,21 @@ pub(crate) const GRAY: Palette = Palette {
     ..DARK
 };
 
+/// Dark, AMOLED: pure black ground and paper, as on an AMOLED screen; floating layers a step
+/// above, and lines a little stronger so edges still show on black.
+pub(crate) const AMOLED: Palette = Palette {
+    ground: hex(0x000000),
+    surface: hex(0x000000),
+    overlay: hex(0x161616),
+    ink: hex(0xe4e6ea),
+    danger_surface: hex(0x2a1214),
+    a_line: 0.12,
+    a_line_strong: 0.22,
+    a_wash: 0.06,
+    a_wash_strong: 0.10,
+    ..DARK
+};
+
 /// What differs between the two dark shades besides the palette.
 struct DarkShade {
     /// Base of the translucent paper under Mica.
@@ -772,6 +787,11 @@ const BLACK_SHADE: DarkShade = DarkShade {
     frame_over_mica: 0.5,
     selection: 0.11,
 };
+const AMOLED_SHADE: DarkShade = DarkShade {
+    mica_paper: 0x0000_0000,
+    frame_over_mica: 1.,
+    selection: 0.16,
+};
 const GRAY_SHADE: DarkShade = DarkShade {
     mica_paper: 0x003a_3a3a,
     frame_over_mica: 0.35,
@@ -781,6 +801,8 @@ const GRAY_SHADE: DarkShade = DarkShade {
 static IS_DARK: AtomicBool = AtomicBool::new(false);
 /// The dark theme uses the gray shade ([`GRAY`]) instead of the near-black one ([`DARK`]).
 static DARK_GRAY: AtomicBool = AtomicBool::new(false);
+/// The dark theme is pure black ([`AMOLED`]); the gray shade wins when both are set.
+static DARK_AMOLED: AtomicBool = AtomicBool::new(false);
 static MICA: AtomicBool = AtomicBool::new(false);
 /// The backdrop is Acrylic rather than Mica (only counts while [`MICA`] is on).
 static ACRYLIC: AtomicBool = AtomicBool::new(false);
@@ -1242,9 +1264,21 @@ pub fn set_dark_gray(gray: bool) -> bool {
     changed
 }
 
+/// Picks the pure black dark theme ([`AMOLED`]). Returns whether it changed; set it before the
+/// accent and tint, as [`set_dark_gray`].
+pub fn set_dark_amoled(amoled: bool) -> bool {
+    let changed = DARK_AMOLED.swap(amoled, Ordering::Relaxed) != amoled;
+    if changed {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+    changed
+}
+
 fn dark_palette() -> &'static Palette {
     if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY
+    } else if DARK_AMOLED.load(Ordering::Relaxed) {
+        &AMOLED
     } else {
         &DARK
     }
@@ -1253,6 +1287,8 @@ fn dark_palette() -> &'static Palette {
 fn dark_shade() -> &'static DarkShade {
     if DARK_GRAY.load(Ordering::Relaxed) {
         &GRAY_SHADE
+    } else if DARK_AMOLED.load(Ordering::Relaxed) {
+        &AMOLED_SHADE
     } else {
         &BLACK_SHADE
     }
