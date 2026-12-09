@@ -384,6 +384,9 @@ pub(crate) struct SessionTab {
     /// Dual pane: browsing in one side repeats in the other.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) synced: bool,
+    /// Dual-pane mode: the side the tab is on (0 left, 1 right).
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub(crate) side: u8,
     /// Home was shown over this tab's folder, so it comes back on Home (#98).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) home: bool,
@@ -419,6 +422,11 @@ pub(crate) enum SessionPage {
 
 const fn half() -> f32 {
     0.5
+}
+
+/// The side a tab is on is left out of the file when it is the left one (the default).
+const fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 /// The tabs of one window.
@@ -685,6 +693,7 @@ pub(crate) struct ColumnWidths {
     pub(crate) attributes: Option<u16>,
     pub(crate) link_target: Option<u16>,
     pub(crate) dimensions: Option<u16>,
+    pub(crate) age: Option<u16>,
     pub(crate) location: Option<u16>,
     /// Keys this version doesn't know, such as a later version's: kept and written back as they
     /// were, as [`Settings::other`] is.
@@ -705,6 +714,7 @@ impl ColumnWidths {
             Col::Attributes => self.attributes,
             Col::LinkTarget => self.link_target,
             Col::Dimensions => self.dimensions,
+            Col::Age => self.age,
             Col::Location => self.location,
         }
     }
@@ -721,6 +731,7 @@ impl ColumnWidths {
             Col::Attributes => &mut self.attributes,
             Col::LinkTarget => &mut self.link_target,
             Col::Dimensions => &mut self.dimensions,
+            Col::Age => &mut self.age,
             Col::Location => &mut self.location,
         };
         *slot = width;
@@ -971,6 +982,19 @@ pub(crate) struct Settings {
     pub(crate) show_extensions: bool,
     /// Thumbnails for images in grid view; type icons when off.
     pub(crate) show_thumbnails: bool,
+    /// The title row has a magnifier instead of the search box; the search opens in the active
+    /// pane's path box (Ctrl+F).
+    pub(crate) search_button: bool,
+    /// The sidebar shows the places as cards (Drives, folders, Cloud, Favorites, History), like
+    /// a two-pane file manager's side panel.
+    pub(crate) commander_sidebar: bool,
+    /// The path bar's crumbs small and alike, with `\\` between them.
+    pub(crate) compact_path: bool,
+    /// Downloads is grouped by date (Today, Yesterday, Last week, ...), as in File Explorer,
+    /// whatever "Group rows" says for other folders.
+    pub(crate) downloads_by_date: bool,
+    /// Every file gets the icon Windows has for its type, as in File Explorer, not the theme's.
+    pub(crate) windows_icons: bool,
     /// Thumbnails on network locations too. Reads images from the server, off by default.
     pub(crate) network_thumbnails: bool,
     /// Default sort for new tabs; changes also apply to tabs that have not picked their own sort.
@@ -1075,6 +1099,12 @@ pub(crate) struct Settings {
     pub(crate) show_attributes: bool,
     pub(crate) show_link_target: bool,
     pub(crate) show_dimensions: bool,
+    /// Dual-pane mode: the window is a left and a right side, each with its own tabs.
+    pub(crate) dual_pane: bool,
+    /// Age column: how long ago each file was modified, on a badge. Hidden by default.
+    pub(crate) show_age: bool,
+    /// The Age column's badges are colored from new (warm) to a year old (lavender).
+    pub(crate) age_colors: bool,
     /// Details columns after Name, left to right, as dragged in the header (`prefs::Col` keys).
     /// Unknown keys are ignored and missing columns keep their default place, so files from
     /// other versions still load.
@@ -1287,6 +1317,14 @@ impl Default for Settings {
             show_attributes: false,
             show_link_target: false,
             show_dimensions: false,
+            dual_pane: false,
+            windows_icons: false,
+            search_button: false,
+            commander_sidebar: false,
+            compact_path: false,
+            downloads_by_date: true,
+            show_age: false,
+            age_colors: true,
             column_order: Vec::new(),
             decimal_sizes: false,
             tray_icon: true,
@@ -2485,6 +2523,7 @@ mod tests {
             home: false,
             page: None,
             expanded: Vec::new(),
+            side: 0,
             other: serde_json::Map::new(),
         };
         let window = |path: &str| SessionWindow {
@@ -2723,6 +2762,7 @@ mod tests {
             home: false,
             page: None,
             expanded: Vec::new(),
+            side: 0,
             other: serde_json::Map::new(),
         });
         mine.session_windows.push(SessionWindow {
@@ -3300,6 +3340,7 @@ mod tests {
                         home: false,
                         page: None,
                         expanded: Vec::new(),
+                        side: 0,
                         other: object(serde_json::json!({"color": "red"})),
                     }],
                     active: 0,
@@ -3459,6 +3500,7 @@ mod tests {
                 home: false,
                 page: Some(SessionPage::Recycle),
                 expanded: vec![vec!["src".to_owned(), r"src\app".to_owned()], Vec::new()],
+                side: 0,
                 other: serde_json::Map::new(),
             }],
             active: 0,
@@ -3557,6 +3599,7 @@ mod tests {
         assert_eq!(
             keys("/column_widths"),
             [
+                "age",
                 "attributes",
                 "created",
                 "dimensions",
@@ -3716,6 +3759,7 @@ mod tests {
                 home: false,
                 page: Some(SessionPage::Settings),
                 expanded: Vec::new(),
+                side: 0,
                 other: serde_json::Map::new(),
             }],
             active: 0,

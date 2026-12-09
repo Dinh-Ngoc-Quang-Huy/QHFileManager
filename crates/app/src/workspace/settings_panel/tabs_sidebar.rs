@@ -38,6 +38,54 @@ pub(super) fn tab_layout(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEle
     )
 }
 
+/// Dual-pane mode: a left and a right side, each with its own tabs.
+pub(super) fn dual_pane(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Split,
+        t!("settings.dual_pane"),
+        Some(t!("settings.dual_pane_desc")),
+        switch("dual-pane", p.s.dual_pane, |st| {
+            st.dual_pane = !st.dual_pane;
+        }),
+    )
+}
+
+/// "Commander sidebar": the places as cards.
+pub(super) fn commander_sidebar(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Drive,
+        t!("settings.commander_sidebar"),
+        Some(t!("settings.commander_sidebar_desc")),
+        switch("commander-sidebar", p.s.commander_sidebar, |st| {
+            st.commander_sidebar = !st.commander_sidebar;
+        }),
+    )
+}
+
+/// "Compact path": small crumbs with `\\` between them.
+pub(super) fn compact_path(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Folder,
+        t!("settings.compact_path"),
+        Some(t!("settings.compact_path_desc")),
+        switch("compact-path", p.s.compact_path, |st| {
+            st.compact_path = !st.compact_path;
+        }),
+    )
+}
+
+/// "Search as a button": a magnifier in the title row instead of the search box.
+pub(super) fn search_as_magnifier(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Search,
+        t!("settings.search_button"),
+        Some(t!("settings.search_button_desc")),
+        switch("search-button", p.s.search_button, |st| {
+            st.search_button = !st.search_button;
+        }),
+    )
+}
+
 pub(super) fn one_tab_per_folder(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     card(
         Icon::TabOpen,

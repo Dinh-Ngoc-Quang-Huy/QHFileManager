@@ -80,8 +80,20 @@ pub(crate) fn tabs_in_title_bar(cx: &gpui::App) -> bool {
         .is_some_and(|g| tabs_in_title_bar_of(&g.0.read(cx).settings))
 }
 
+/// Whether the search is in each pane's path box (Ctrl+F turns the path into a search box): with
+/// the tabs in the title bar, or with "Search as a button" on, which leaves the title row a
+/// magnifier instead of the search box.
+pub(crate) fn search_in_path_of(settings: &crate::settings::Settings) -> bool {
+    tabs_in_title_bar_of(settings) || settings.search_button
+}
+
 /// [`tabs_in_title_bar`] for `settings`.
 pub(crate) fn tabs_in_title_bar_of(settings: &crate::settings::Settings) -> bool {
+    // Dual-pane mode: each side's tabs go up into the title bar with "Search as a button" (the
+    // search then lives in the panes' path boxes), else in a row of their own under it.
+    if settings.dual_pane {
+        return settings.search_button;
+    }
     settings.tab_layout == crate::settings::TabLayout::Horizontal
         && settings.tab_strip_place == crate::settings::TabStripPlace::TitleBar
 }
@@ -413,24 +425,58 @@ impl Explorer {
             cx.default_global::<PathBoxSlot>().title.set(Some(place));
         }
         let mut controls: Vec<AnyElement> = Vec::new();
-        controls.push(
-            div()
-                .id("title-middle")
-                .relative()
-                .flex()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .items_center()
-                .child(measure(&title.middle))
-                .child(match lead {
-                    Some(lead) => Self::title_drag("search-lead", cx).w(lead),
-                    None => Self::title_drag("search-lead", cx).flex_1(),
-                })
-                .child(self.render_search(state, width, window, cx))
-                .child(Self::title_drag("search-trail", cx).flex_1())
-                .into_any_element(),
-        );
+        if self.display.search_in_path {
+            // "Search as a button": a magnifier at the row's start; the search itself opens in
+            // the active pane's path box (as Ctrl+F does).
+            controls.push(
+                div()
+                    .id("title-middle")
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .items_center()
+                    .child(measure(&title.middle))
+                    .child(Self::title_drag("search-lead", cx).w(theme::s_8()))
+                    .child(
+                        crate::components::IconButton::new(
+                            "title-search-button",
+                            Icon::Search,
+                            t!("filter.placeholder"),
+                        )
+                        .into_div()
+                        .aria_keyshortcuts("Ctrl+F")
+                        .tooltip_below(t!("filter.placeholder").into_owned())
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| {
+                                this.focus_filter(&FocusFilter, window, cx);
+                            },
+                        )),
+                    )
+                    .child(Self::title_drag("search-trail", cx).flex_1())
+                    .into_any_element(),
+            );
+        } else {
+            controls.push(
+                div()
+                    .id("title-middle")
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .items_center()
+                    .child(measure(&title.middle))
+                    .child(match lead {
+                        Some(lead) => Self::title_drag("search-lead", cx).w(lead),
+                        None => Self::title_drag("search-lead", cx).flex_1(),
+                    })
+                    .child(self.render_search(state, width, window, cx))
+                    .child(Self::title_drag("search-trail", cx).flex_1())
+                    .into_any_element(),
+            );
+        }
         controls.extend(
             self.render_op_center(window, cx)
                 .map(IntoElement::into_any_element),

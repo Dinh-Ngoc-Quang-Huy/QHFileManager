@@ -179,6 +179,9 @@ impl Workspace {
     /// The window's title row with the tab strip in it (see the module docs), over the panes or
     /// the page the active tab shows.
     pub(super) fn render_title_tabs(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        if super::dual::on(cx) {
+            return self.render_dual_title(window, cx);
+        }
         let cells = self.strip.title.clone();
         let fold = self.title_fold();
         let edges = tabstrip::StripEdges::of(&self.strip.scroll);
@@ -246,7 +249,7 @@ impl Workspace {
     /// Empty title bar above and below the controls (they're shorter than the row), as drag
     /// areas, stopping `right` short of the row's end where the window buttons sit. First in the
     /// row, so the controls are on top of them.
-    fn title_bands(right: gpui::Pixels, cx: &mut Context<Self>) -> [AnyElement; 2] {
+    pub(super) fn title_bands(right: gpui::Pixels, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let band = (theme::h_bar() - theme::h_ctl()) / 2.;
         [
             drag_area("title-band-top", cx)

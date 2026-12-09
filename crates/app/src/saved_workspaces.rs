@@ -389,6 +389,7 @@ mod tests {
             home: false,
             page: None,
             expanded: Vec::new(),
+            side: 0,
             other: serde_json::Map::new(),
         }
     }

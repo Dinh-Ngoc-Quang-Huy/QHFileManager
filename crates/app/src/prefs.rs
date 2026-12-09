@@ -25,6 +25,15 @@ static SHOW_EXTENSION: AtomicBool = AtomicBool::new(false);
 static SHOW_ATTRIBUTES: AtomicBool = AtomicBool::new(false);
 static SHOW_LINK_TARGET: AtomicBool = AtomicBool::new(false);
 static SHOW_DIMENSIONS: AtomicBool = AtomicBool::new(false);
+static SHOW_AGE: AtomicBool = AtomicBool::new(false);
+/// Files get the icon Windows has for their type (File Explorer's), not the theme's.
+static WINDOWS_ICONS: AtomicBool = AtomicBool::new(false);
+/// The path bar's crumbs small and alike, `\\` between them.
+static COMPACT_PATH: AtomicBool = AtomicBool::new(false);
+/// Downloads is grouped by date (Today, Yesterday, ...), as in File Explorer.
+static DOWNLOADS_BY_DATE: AtomicBool = AtomicBool::new(true);
+/// The Age column's badges are colored by how old the file is.
+static AGE_COLORS: AtomicBool = AtomicBool::new(true);
 static SINGLE_CLICK: AtomicBool = AtomicBool::new(false);
 static POINT_TO_SELECT: AtomicBool = AtomicBool::new(true);
 /// Dragged column widths (px, 0 = default), in [`Col`] order
@@ -77,13 +86,15 @@ pub(crate) enum Col {
     LinkTarget,
     /// A picture's width and height ("4000 × 3000"), read from its header in the background.
     Dimensions,
+    /// How long ago the file was modified ("2 h 16'", "8 d"), on a badge colored by it.
+    Age,
     /// The folder a search hit is in. Only search results have it: it isn't toggled or moved,
     /// but it is sized like the others.
     Location,
 }
 
 impl Col {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Name,
         Self::Modified,
         Self::Created,
@@ -93,12 +104,13 @@ impl Col {
         Self::Attributes,
         Self::LinkTarget,
         Self::Dimensions,
+        Self::Age,
         Self::Location,
     ];
 
     /// The columns after Name in their default order. Size comes last, where it has always been;
     /// the newer ones sit between Type and Size.
-    pub(crate) const MOVABLE: [Self; 8] = [
+    pub(crate) const MOVABLE: [Self; 9] = [
         Self::Modified,
         Self::Created,
         Self::Type,
@@ -106,6 +118,7 @@ impl Col {
         Self::Attributes,
         Self::LinkTarget,
         Self::Dimensions,
+        Self::Age,
         Self::Size,
     ];
 
@@ -125,6 +138,7 @@ impl Col {
             Self::Attributes => "attributes",
             Self::LinkTarget => "link_target",
             Self::Dimensions => "dimensions",
+            Self::Age => "age",
             Self::Location => "location",
         }
     }
@@ -146,6 +160,7 @@ impl Col {
             Self::Attributes => t!("col.attributes"),
             Self::LinkTarget => t!("col.link_target"),
             Self::Dimensions => t!("col.dimensions"),
+            Self::Age => t!("col.age"),
             Self::Location => t!("col.location"),
         }
     }
@@ -157,7 +172,7 @@ impl Col {
         use arke_core::SortColumn as S;
         Some(match self {
             Self::Name => S::Name,
-            Self::Modified => S::Modified,
+            Self::Modified | Self::Age => S::Modified,
             Self::Created => S::Created,
             Self::Type => S::Type,
             Self::Size => S::Size,
@@ -180,6 +195,7 @@ impl Col {
             Self::Attributes => SHOW_ATTRIBUTES.load(Ordering::Relaxed),
             Self::LinkTarget => SHOW_LINK_TARGET.load(Ordering::Relaxed),
             Self::Dimensions => SHOW_DIMENSIONS.load(Ordering::Relaxed),
+            Self::Age => SHOW_AGE.load(Ordering::Relaxed),
             Self::Location => false,
         }
     }
@@ -196,6 +212,7 @@ impl Col {
             Self::Attributes => settings.show_attributes,
             Self::LinkTarget => settings.show_link_target,
             Self::Dimensions => settings.show_dimensions,
+            Self::Age => settings.show_age,
             Self::Location => false,
         }
     }
@@ -212,6 +229,7 @@ impl Col {
             Self::Attributes => &mut settings.show_attributes,
             Self::LinkTarget => &mut settings.show_link_target,
             Self::Dimensions => &mut settings.show_dimensions,
+            Self::Age => &mut settings.show_age,
         })
     }
 
@@ -227,6 +245,7 @@ impl Col {
             Self::Attributes => theme::col_attributes(),
             Self::LinkTarget => theme::col_link_target(),
             Self::Dimensions => theme::col_dimensions(),
+            Self::Age => theme::col_age(),
             Self::Location => theme::col_location(),
         }
     }
@@ -484,6 +503,11 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
         (&SHOW_ATTRIBUTES, settings.show_attributes),
         (&SHOW_LINK_TARGET, settings.show_link_target),
         (&SHOW_DIMENSIONS, settings.show_dimensions),
+        (&SHOW_AGE, settings.show_age),
+        (&AGE_COLORS, settings.age_colors),
+        (&WINDOWS_ICONS, settings.windows_icons),
+        (&COMPACT_PATH, settings.compact_path),
+        (&DOWNLOADS_BY_DATE, settings.downloads_by_date),
     ] {
         changed |= slot.swap(value, Ordering::Relaxed) != value;
     }
@@ -538,6 +562,26 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
 /// Show full date-times for Modified (instead of short forms like "Today 07:49").
 pub(crate) fn full_dates() -> bool {
     FULL_DATES.load(Ordering::Relaxed)
+}
+
+/// Whether Downloads is grouped by date.
+pub(crate) fn downloads_by_date() -> bool {
+    DOWNLOADS_BY_DATE.load(Ordering::Relaxed)
+}
+
+/// Whether the path bar's crumbs are small and alike, `\\` between them.
+pub(crate) fn compact_path() -> bool {
+    COMPACT_PATH.load(Ordering::Relaxed)
+}
+
+/// Whether files get Windows' icon for their type instead of the theme's.
+pub(crate) fn windows_icons() -> bool {
+    WINDOWS_ICONS.load(Ordering::Relaxed)
+}
+
+/// Whether the Age column's badges are colored by the file's age.
+pub(crate) fn age_colors() -> bool {
+    AGE_COLORS.load(Ordering::Relaxed)
 }
 
 pub(crate) fn show_modified() -> bool {
@@ -600,6 +644,7 @@ mod tests {
                 Col::Attributes,
                 Col::LinkTarget,
                 Col::Dimensions,
+                Col::Age,
                 Col::Modified,
                 Col::Created,
             ]

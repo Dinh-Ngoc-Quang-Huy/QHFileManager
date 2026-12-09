@@ -1840,6 +1840,17 @@ col.dimensions:
   ru: "Размеры"
   fr: "Dimensions"
   ko: "치수"
+col.age:
+  en: "Age"
+  zh-TW: "檔案年齡"
+  zh-CN: "文件时长"
+  de: "Alter"
+  es: "Antigüedad"
+  pt-BR: "Idade"
+  ja: "経過時間"
+  ru: "Возраст"
+  fr: "Âge"
+  ko: "경과 시간"
 col.sort_hint:
   en: "Shift+click to also sort by this"
   zh-TW: "Shift+按一下：同時依此排序"

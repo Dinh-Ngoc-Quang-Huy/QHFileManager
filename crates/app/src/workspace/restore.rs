@@ -137,6 +137,7 @@ impl Workspace {
                 }
             }
             if let Some(tab) = self.tabs.get_mut(tab_ix) {
+                tab.side = saved.side.min(1);
                 tab.pinned = saved.pinned;
                 tab.name = saved.name.clone().filter(|_| saved.pinned);
                 tab.synced = saved.synced && tab.is_split();

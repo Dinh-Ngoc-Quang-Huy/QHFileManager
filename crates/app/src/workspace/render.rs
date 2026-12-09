@@ -10,7 +10,7 @@ use rust_i18n::t;
 use super::tooltips::note_menu_open;
 use super::{
     CompareFolders, DuplicateTab, GoHome, OpenPalette, OpenSetupGuide, OpenTerminal,
-    OpenWorkspaces, SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, sidebar,
+    OpenWorkspaces, SelectDifferences, ToggleSyncBrowsing, Workspace, drag_area, dual, sidebar,
     strip_drag_area, tabmove, tabstrip, update_page,
 };
 use crate::a11y::A11yExt as _;
@@ -57,6 +57,7 @@ impl Render for Workspace {
         });
         self.tab_layout.borrow_mut().clear();
         self.sync_locks(cx);
+        self.sync_dual(window, cx);
         self.sync_panes(cx);
         self.settings_follow_navigation(cx);
         self.recycle_follow_navigation(cx);
@@ -483,6 +484,10 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        if dual::on(cx) {
+            // With the tabs in the title bar, its row has them (`dual.rs`).
+            return (!Self::tabs_in_title(cx)).then(|| self.render_dual_strips(cx));
+        }
         Self::strip_own_row(cx).then(|| self.render_tab_strip(false, window, cx))
     }
 

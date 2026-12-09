@@ -871,6 +871,26 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "clipboard ownership check; never drawn",
     ),
     (
+        "prefs.rs AGE_COLORS",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
+        "prefs.rs DOWNLOADS_BY_DATE",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
+        "prefs.rs COMPACT_PATH",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
+        "prefs.rs WINDOWS_ICONS",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
+        "prefs.rs SHOW_AGE",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
         "prefs.rs FULL_DATES",
         "display preference: set only in prefs::apply, which bumps prefs::Revision",
     ),

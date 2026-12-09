@@ -179,6 +179,9 @@ impl Workspace {
             ExplorerEvent::OpenInNewTab { path, activate } => {
                 self.open_child_tab(tab_ix, path.clone(), *activate, window, cx);
             }
+            ExplorerEvent::OpenInSplit { path } if super::dual::on(cx) => {
+                self.open_on_other_side(tab_ix, path.clone(), window, cx);
+            }
             ExplorerEvent::OpenInSplit { path } => {
                 self.open_in_split(tab_ix, pane_ix, path.clone(), window, cx);
             }
@@ -198,6 +201,8 @@ impl Workspace {
                 self.active_view()
                     .update(cx, |e, cx| e.create_on_arrival(kind, dir, cx));
             }
+            // Dual-pane mode: the window is split already.
+            ExplorerEvent::ToggleSplit if super::dual::on(cx) => {}
             ExplorerEvent::ToggleSplit => {
                 if self.tabs[tab_ix].is_split() {
                     self.unsplit(tab_ix, pane_ix, window, cx);
@@ -275,6 +280,9 @@ impl Workspace {
             }
             ExplorerEvent::ImportSettings(path) => {
                 self.import_settings_from_menu(path.clone(), window, cx);
+            }
+            ExplorerEvent::FocusOtherPane if super::dual::on(cx) => {
+                self.focus_other_side(window, cx);
             }
             ExplorerEvent::FocusOtherPane => {
                 self.activate_pane(tab_ix, 1 - pane_ix.min(1), window, cx);

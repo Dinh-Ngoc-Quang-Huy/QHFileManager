@@ -873,23 +873,20 @@ impl Explorer {
         let text_w = |text: &str, size: Pixels, weight: gpui::FontWeight| {
             super::top_bar::text_width(text, size, weight, window).ceil()
         };
-        let pad = theme::s_6() * 2.;
+        let pad = crumb_pad() * 2.;
         let last = crumbs.len().saturating_sub(1);
         let widths = crumbs
             .iter()
             .enumerate()
             .map(|(i, (label, _))| {
                 // Same sizes as `crumb_piece`: the current folder is larger and semibold.
-                let (size, weight) = if i == last {
-                    (theme::fs_15(), theme::FW_STRONG)
-                } else {
-                    (theme::fs_14(), gpui::FontWeight::NORMAL)
-                };
+                let (size, weight) = crumb_font(i == last);
                 let chevron = if i > 0 { theme::s_20() } else { px(0.) };
                 chevron + text_w(label, size, weight) + pad
             })
             .collect();
-        let more = theme::s_20() + text_w("…", theme::fs_14(), gpui::FontWeight::NORMAL) + pad;
+        let (size, weight) = crumb_font(false);
+        let more = theme::s_20() + text_w("…", size, weight) + pad;
         (widths, more)
     }
 
@@ -1771,7 +1768,7 @@ fn crumb_piece(
         .id(("crumb", i))
         .a11y_lazy(gpui::Role::Link, || label.clone())
         .relative()
-        .px(theme::s_6())
+        .px(crumb_pad())
         .py(theme::s_2())
         .rounded(theme::r_4())
         .cursor_pointer()
@@ -1779,12 +1776,16 @@ fn crumb_piece(
         // When space runs out earlier segments truncate first; the current folder truncates last.
         .min_w_0()
         .truncate()
-        .when(is_last, |d| {
-            d.text_size(theme::fs_15())
-                .font_weight(theme::FW_STRONG)
-                .text_color(theme::text())
+        .map(|d| {
+            let (size, weight) = crumb_font(is_last);
+            d.text_size(size).font_weight(weight)
         })
-        .when(!is_last, |d| d.text_color(theme::text_muted()))
+        .when(is_last || crate::prefs::compact_path(), |d| {
+            d.text_color(theme::text())
+        })
+        .when(!is_last && !crate::prefs::compact_path(), |d| {
+            d.text_color(theme::text_muted())
+        })
         .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
         .drop_target(place)
         .child(label)
@@ -1917,12 +1918,51 @@ fn chevron_button(
     chevron(id, open, label)
 }
 
-/// A › of the path bar: rotates to ⌄ while its menu is open.
+/// A crumb's text size and weight: the current folder larger and semibold; with "Compact path"
+/// every crumb the same, smaller.
+fn crumb_font(is_last: bool) -> (Pixels, gpui::FontWeight) {
+    if crate::prefs::compact_path() {
+        (theme::fs_13(), gpui::FontWeight::NORMAL)
+    } else if is_last {
+        (theme::fs_15(), theme::FW_STRONG)
+    } else {
+        (theme::fs_14(), gpui::FontWeight::NORMAL)
+    }
+}
+
+/// Room on either side of a crumb's name.
+fn crumb_pad() -> Pixels {
+    if crate::prefs::compact_path() {
+        theme::s_2()
+    } else {
+        theme::s_6()
+    }
+}
+
+/// A › of the path bar: rotates to ⌄ while its menu is open. With "Compact path" a `\`, as in
+/// a typed path, until its menu opens.
 fn chevron(
     id: impl Into<gpui::ElementId>,
     open: bool,
     label: impl Into<SharedString>,
 ) -> gpui::Stateful<gpui::Div> {
+    if crate::prefs::compact_path() && !open {
+        let label: SharedString = label.into();
+        return div()
+            .id(id)
+            .a11y(gpui::Role::Button, label)
+            .size(theme::s_20())
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(theme::r_4())
+            .cursor_pointer()
+            .text_size(theme::fs_13())
+            .text_color(theme::text_subtle())
+            .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
+            .child("\\");
+    }
     // A small icon button that stays pressed while its menu is open, its › turned down.
     crate::components::IconButton::new(id, Icon::ChevronRight, label)
         .size(crate::components::IconButtonSize::Small)

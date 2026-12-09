@@ -227,6 +227,7 @@ fn expanded_folders_that_cannot_come_back_are_dropped(cx: &mut TestAppContext) {
             sep(&["gone", "deeper"]),
             "beta".to_owned(),
         ]],
+        side: 0,
         other: serde_json::Map::new(),
     };
     cx.update(|_, cx| {

@@ -463,7 +463,7 @@ impl Explorer {
     /// Whether to group: setting on, details view, not search results or column view. Expanded
     /// folders keep their items under themselves, in the folder's section (#279).
     pub(super) fn grouping(&self) -> bool {
-        self.display.group_rows
+        self.groups_rows()
             && self.view_mode == ViewMode::Details
             && !self.search.mode
             && !self.columns_active()
@@ -471,7 +471,7 @@ impl Explorer {
 
     /// Grouped grid layout, or `None` when not grouping.
     pub(crate) fn grid_groups(&self) -> Option<Rc<GridGroups>> {
-        if !(self.display.group_rows && self.view_mode == ViewMode::Icons && !self.search.mode) {
+        if !(self.groups_rows() && self.view_mode == ViewMode::Icons && !self.search.mode) {
             return None;
         }
         let view = self.view()?;

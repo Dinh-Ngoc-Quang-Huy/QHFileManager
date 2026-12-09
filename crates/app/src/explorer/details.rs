@@ -622,6 +622,12 @@ impl Explorer {
                 _ => px(0.),
             },
             Col::Dimensions => text_w(&self.dimensions_text(entry), theme::fs_12()),
+            Col::Age => {
+                text_w(
+                    &super::view::cells::age_text(entry.modified),
+                    theme::fs_12(),
+                ) + theme::s_12()
+            }
             // Only search results have it.
             Col::Location => px(0.),
         }
@@ -700,6 +706,8 @@ impl Explorer {
                 Col::Attributes => text_cell(col, entry.attribute_letters()),
                 Col::LinkTarget => self.link_target_cell(entry),
                 Col::Dimensions => text_cell(col, self.dimensions_text(entry)),
+                Col::Age => super::view::cells::age_cell(entry.modified, crate::prefs::width(col))
+                    .into_any_element(),
                 // Never listed after Name (Location only exists in search results).
                 Col::Name | Col::Location => div().into_any_element(),
             })

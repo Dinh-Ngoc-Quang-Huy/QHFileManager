@@ -300,6 +300,14 @@ impl MediaKey {
         if entry.is_dir_like() {
             return Self::folder_icon(path, entry, thumbnail_px);
         }
+        // "Windows icons" (a setting): without thumbnails every file shows the icon File
+        // Explorer has for its type, the theme's kind icons left aside.
+        if thumbnail_px.is_none()
+            && crate::prefs::windows_icons()
+            && let Some(key) = Self::windows_type_icon(entry)
+        {
+            return Some(key);
+        }
         // A design file's own thumbnail (#365), until it turns out to have none: then its type's
         // icon, below. Without thumbnails (Details) that icon at once.
         if let Some(px) = thumbnail_px
@@ -458,6 +466,18 @@ impl MediaKey {
         })
     }
 
+    /// Key for the icon Windows shows for the place at `path` (a drive, a known folder, any
+    /// folder), as File Explorer's navigation pane draws it, `px` physical pixels wide.
+    pub(crate) fn place_icon(path: PathBuf, px: u32) -> Self {
+        Self {
+            path,
+            modified: None,
+            size: 0,
+            kind: MediaKind::SystemIcon,
+            px,
+        }
+    }
+
     /// Key for the custom icon of the folder at `path`, as a favorite shows it (`px`: the
     /// physical size it is drawn at). Not knowing the folder's attributes, the loader checks them.
     pub(crate) fn favorite_icon(path: PathBuf, px: u32) -> Self {
@@ -478,6 +498,23 @@ impl MediaKey {
             && (entry.is_cloud_placeholder() || !icon_is_per_file(entry.extension())))
         .then(|| Self {
             path: PathBuf::from(format!("{TYPE_ICON_PREFIX}{}", entry.extension())),
+            modified: None,
+            size: 0,
+            kind: MediaKind::SystemIcon,
+            px: 0,
+        })
+    }
+
+    /// With "Windows icons" on: the type icon Windows has for any file with an extension (apps,
+    /// shortcuts and icons keep their own, which [`Self::at`] asks for per file).
+    fn windows_type_icon(entry: &Entry) -> Option<Self> {
+        let ext = entry.extension();
+        (entry.kind == arke_core::EntryKind::File
+            && !ext.is_empty()
+            && !wants_system_icon(entry)
+            && (entry.is_cloud_placeholder() || !icon_is_per_file(ext)))
+        .then(|| Self {
+            path: PathBuf::from(format!("{TYPE_ICON_PREFIX}{ext}")),
             modified: None,
             size: 0,
             kind: MediaKind::SystemIcon,

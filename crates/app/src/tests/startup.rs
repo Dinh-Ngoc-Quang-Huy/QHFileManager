@@ -30,6 +30,7 @@ fn restores_last_session_tabs(cx: &mut TestAppContext) {
                 home: false,
                 page: None,
                 expanded: Vec::new(),
+                side: 0,
                 other: serde_json::Map::new(),
             },
             SessionTab {
@@ -42,6 +43,7 @@ fn restores_last_session_tabs(cx: &mut TestAppContext) {
                 home: false,
                 page: None,
                 expanded: Vec::new(),
+                side: 0,
                 other: serde_json::Map::new(),
             },
         ],
@@ -120,6 +122,7 @@ fn restores_home_from_the_last_session(cx: &mut TestAppContext) {
             home: true,
             page: None,
             expanded: Vec::new(),
+            side: 0,
             other: serde_json::Map::new(),
         }],
         active: 0,

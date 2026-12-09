@@ -221,6 +221,94 @@ pub(super) fn columns(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElemen
     )
 }
 
+/// The Age column's colors: a switch, and the gradient they take from a new file to a year old.
+pub(super) fn age_colors(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    wrapping_card(
+        "age-colors-card",
+        Icon::Clock,
+        t!("settings.age_colors"),
+        Some(t!("settings.age_colors_desc")),
+        div()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap(theme::s_8())
+            .child(switch("age-colors", p.s.age_colors, |st| {
+                st.age_colors = !st.age_colors;
+            }))
+            .child(age_gradient(p.s.age_colors))
+            .into_any_element(),
+    )
+}
+
+/// The age gradient with its marks (1 hour, 1 day, 7 days, 1 month, 1 year) under it; gray with
+/// the colors off.
+fn age_gradient(on: bool) -> AnyElement {
+    use gpui::{linear_color_stop, linear_gradient, relative};
+    let stops = theme::AGE_STOPS;
+    let segments = (0..stops.len() - 1).map(|i| {
+        let from = theme::age_position(stops[i].0);
+        let to = theme::age_position(stops[i + 1].0);
+        let (a, b) = if on {
+            (theme::age_stop(i), theme::age_stop(i + 1))
+        } else {
+            (theme::wash(), theme::wash_strong())
+        };
+        div().h_full().w(relative(to - from)).bg(linear_gradient(
+            90.,
+            linear_color_stop(a, 0.),
+            linear_color_stop(b, 1.),
+        ))
+    });
+    let labels = [
+        t!("settings.age_1h"),
+        t!("settings.age_1d"),
+        t!("settings.age_7d"),
+        t!("settings.age_1mo"),
+        t!("settings.age_1y"),
+    ];
+    let marks = theme::AGE_MARKS
+        .into_iter()
+        .zip(labels)
+        .map(|(secs, label)| {
+            let at = theme::age_position(secs);
+            let mark = div()
+                .absolute()
+                .top_0()
+                .child(SharedString::from(format!("\u{2022}{label}")));
+            // The last mark ends at the bar's end; the others start where they fall on it.
+            if at >= 0.99 {
+                mark.right_0()
+            } else {
+                mark.left(relative(at))
+            }
+        });
+    div()
+        .w(theme::age_gradient_w())
+        .flex()
+        .flex_col()
+        .gap(theme::s_4())
+        .child(
+            div()
+                .h(theme::s_12())
+                .w_full()
+                .flex()
+                .rounded(theme::r_4())
+                .overflow_hidden()
+                .children(segments),
+        )
+        .child(
+            div()
+                .relative()
+                .w_full()
+                .h(theme::s_16())
+                .text_size(theme::fs_11())
+                .text_color(theme::text_muted())
+                .children(marks),
+        )
+        .into_any_element()
+}
+
 /// Short or full dates.
 pub(super) fn dates_options() -> [(bool, Cow<'static, str>); 2] {
     [
@@ -274,6 +362,18 @@ pub(super) fn group_rows(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEle
         Some(t!("settings.group_rows_desc")),
         switch("group-rows", p.s.group_rows, |st| {
             st.group_rows = !st.group_rows;
+        }),
+    )
+}
+
+/// "Group Downloads by date", as File Explorer does.
+pub(super) fn downloads_by_date(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::KfDownload,
+        t!("settings.downloads_by_date"),
+        Some(t!("settings.downloads_by_date_desc")),
+        switch("downloads-by-date", p.s.downloads_by_date, |st| {
+            st.downloads_by_date = !st.downloads_by_date;
         }),
     )
 }

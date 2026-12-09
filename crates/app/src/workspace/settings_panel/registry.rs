@@ -713,6 +713,14 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["cache"])
     .holds(on_off!(show_thumbnails)),
     Row::new(
+        (P::Browsing, G::Shown, 55),
+        "windows-icons",
+        "settings.windows_icons",
+        files::windows_icons,
+    )
+    .words(&["icon", "explorer", "system"])
+    .holds(on_off!(windows_icons)),
+    Row::new(
         (P::Browsing, G::Shown, 60),
         "network-thumbnails",
         "settings.network_thumbnails",
@@ -890,6 +898,14 @@ pub(super) static ROWS: &[Row] = &[
         },
     })),
     Row::new(
+        (P::Browsing, G::Details, 15),
+        "age-colors",
+        "settings.age_colors",
+        sorting::age_colors,
+    )
+    .words(&["age", "color", "colour", "relative"])
+    .holds(on_off!(age_colors)),
+    Row::new(
         (P::Browsing, G::Details, 20),
         "dates",
         "settings.dates",
@@ -918,6 +934,14 @@ pub(super) static ROWS: &[Row] = &[
     )
     .holds(on_off!(group_rows)),
     Row::new(
+        (P::Browsing, G::Details, 45),
+        "downloads-by-date",
+        "settings.downloads_by_date",
+        sorting::downloads_by_date,
+    )
+    .words(&["downloads", "group", "date", "today", "yesterday"])
+    .holds(on_off!(downloads_by_date)),
+    Row::new(
         (P::Browsing, G::Details, 50),
         "details-tree",
         "settings.details_tree",
@@ -937,6 +961,38 @@ pub(super) static ROWS: &[Row] = &[
         &tabs_sidebar::tab_layout_options(),
         &s.tab_layout
     ))),
+    Row::new(
+        (P::TabsWindows, G::Tabs, 15),
+        "dual-pane",
+        "settings.dual_pane",
+        tabs_sidebar::dual_pane,
+    )
+    .words(&["dual", "two", "panel", "commander", "split"])
+    .holds(on_off!(dual_pane)),
+    Row::new(
+        (P::TabsWindows, G::Tabs, 16),
+        "search-button",
+        "settings.search_button",
+        tabs_sidebar::search_as_magnifier,
+    )
+    .words(&["search", "magnifier", "find", "compact"])
+    .holds(on_off!(search_button)),
+    Row::new(
+        (P::TabsWindows, G::Tabs, 17),
+        "commander-sidebar",
+        "settings.commander_sidebar",
+        tabs_sidebar::commander_sidebar,
+    )
+    .words(&["sidebar", "drives", "history", "cards", "commander"])
+    .holds(on_off!(commander_sidebar)),
+    Row::new(
+        (P::TabsWindows, G::Tabs, 18),
+        "compact-path",
+        "settings.compact_path",
+        tabs_sidebar::compact_path,
+    )
+    .words(&["path", "breadcrumb", "address", "small", "backslash"])
+    .holds(on_off!(compact_path)),
     Row::new(
         (P::TabsWindows, G::Tabs, 20),
         "one-tab-per-folder",

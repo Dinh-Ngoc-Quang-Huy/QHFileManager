@@ -87,6 +87,10 @@ impl Workspace {
 
     /// Before paint, gives each pane its layout info (split, active, the other side's folder).
     pub(super) fn sync_panes(&mut self, cx: &mut Context<Self>) {
+        // Dual-pane mode lays out the two sides' tabs instead (`dual.rs`).
+        if self.sync_dual_panes(cx) {
+            return;
+        }
         let tab = &self.tabs[self.active];
         let split = tab.is_split();
         // Split view shows one preview for the tab, at its right end, following the active side.
@@ -187,6 +191,9 @@ impl Workspace {
     }
 
     fn render_pane_area(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(area) = self.render_dual_area(window, cx) {
+            return area;
+        }
         let tab = &self.tabs[self.active];
         // While the layout editor is open a split tab shows both panes, the other one faded
         // (`edit_layout.rs`): one pane bar is arranged for both, and both draw it.
@@ -293,6 +300,10 @@ impl Workspace {
     pub(super) fn render_split_drop_zone(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let from = self.tab_drag.tab?;
         let into = self.active;
+        // Dual-pane mode: a tab goes to a side by its strip instead.
+        if super::dual::on(cx) {
+            return None;
+        }
         if from == into
             || self.tabs.get(from).is_none_or(Tab::is_split)
             || self.tabs[into].is_split()
@@ -329,7 +340,7 @@ impl Workspace {
     }
 
     /// Content area width (right of the sidebar), from the last painted viewport width.
-    fn panes_width_hint(&self) -> gpui::Pixels {
+    pub(super) fn panes_width_hint(&self) -> gpui::Pixels {
         self.last_viewport_width - theme::sidebar_width()
     }
 }

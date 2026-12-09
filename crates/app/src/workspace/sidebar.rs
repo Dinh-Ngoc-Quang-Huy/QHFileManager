@@ -30,6 +30,7 @@ use crate::assets::Icon;
 use crate::explorer::drop_policy::Target as DropTarget;
 use crate::explorer::{Added, DropPlace, Explorer, TakesDrops as _};
 use crate::redraw::Stores;
+use crate::settings::SettingsStore;
 use crate::shell::{KnownFolder, PlaceKind};
 use crate::text_input::TextInput;
 use crate::theme;
@@ -43,6 +44,7 @@ use super::tabdrag::PlaceRow;
 use gpui::px;
 
 mod actions;
+mod commander;
 mod favorites;
 mod layout;
 mod menu;
@@ -996,7 +998,11 @@ impl Sidebar {
                     .then(|| self.render_home_button(false, cx))
                     .flatten(),
             )
-            .child(self.render_places_and_tabs(cx))
+            .child(if SettingsStore::global(cx).read(cx).settings.commander_sidebar {
+                self.render_commander(cx)
+            } else {
+                self.render_places_and_tabs(cx)
+            })
             .child(self.render_sidebar_footer(cx));
         self.expand_cue.slide(
             body,

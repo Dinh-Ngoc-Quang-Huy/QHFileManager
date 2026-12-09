@@ -29,6 +29,7 @@ use crate::theme::{self, UiFont as _};
 mod arrange;
 mod dialogs;
 mod drag_watch;
+mod dual;
 mod edit_layout;
 mod events;
 mod follow_rename;
@@ -212,6 +213,8 @@ struct Tab {
     synced: bool,
     /// Dual pane: folder comparison is on (the marks live on each pane).
     compare: Option<saved::CompareState>,
+    /// Dual-pane mode: the side this tab is on (0 left, 1 right; `dual.rs`).
+    side: u8,
 }
 
 impl Tab {
@@ -234,6 +237,7 @@ impl Tab {
             name: None,
             synced: false,
             compare: None,
+            side: 0,
         }
     }
 }
@@ -447,6 +451,8 @@ pub(crate) struct Workspace {
     window_title: String,
     /// The active tab's shared preview at the last render (split view with the preview on).
     shared_preview: Option<crate::explorer::SharedPreview>,
+    /// Dual-pane mode: the sides' widths and the tab each shows (`dual.rs`).
+    dual: dual::Dual,
     /// What the active tab showed last frame, as the place that takes the keyboard there (the
     /// page's, or the list's): when it gives way to another with the keyboard on it, the
     /// keyboard follows ([`Self::keys_follow_content`]).
@@ -668,6 +674,7 @@ impl Workspace {
             last_viewport_width: crate::theme::scaled_px(1200.),
             window_title: String::new(),
             shared_preview: None,
+            dual: dual::Dual::default(),
             content_keys: None,
             _appearance: appearance,
             _activation: activation,
@@ -778,7 +785,11 @@ impl Workspace {
     /// Tabs are on top (setting).
     fn horizontal_tabs(cx: &App) -> bool {
         cx.try_global::<crate::settings::GlobalSettings>()
-            .is_some_and(|g| g.0.read(cx).settings.tab_layout == TabLayout::Horizontal)
+            .is_some_and(|g| {
+                let s = &g.0.read(cx).settings;
+                // Dual-pane mode draws each side's tabs on top of it.
+                s.tab_layout == TabLayout::Horizontal || s.dual_pane
+            })
     }
 }
 

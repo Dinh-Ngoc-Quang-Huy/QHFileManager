@@ -227,7 +227,9 @@ impl Workspace {
         // A new tab takes its share again.
         self.release_tab_widths();
         let at = at.clamp(self.pinned_count(), self.tabs.len());
-        self.tabs.insert(at, Tab::new(pane));
+        let mut tab = Tab::new(pane);
+        tab.side = self.new_tab_side(cx);
+        self.tabs.insert(at, tab);
         if activate {
             self.activate(at, window, cx);
         } else {
@@ -333,6 +335,10 @@ impl Workspace {
         if ix >= self.tabs.len() {
             return;
         }
+        // Dual-pane mode: each side keeps a tab.
+        if self.last_on_side(ix, cx) {
+            return;
+        }
         if self.tabs.len() == 1 {
             // By default the last tab closes the window, like File Explorer and browsers (#98).
             // The session keeps it, Home included, for the next start. The setting can keep the
@@ -352,10 +358,11 @@ impl Workspace {
         }
         self.remember_closed(ix, cx);
         // Dropping the tab stops its directory service, watchers and searches.
-        self.tabs.remove(ix);
+        let side = self.tabs.remove(ix).side;
         if self.active > ix || self.active >= self.tabs.len() {
             self.active = self.active.saturating_sub(1);
         }
+        self.stay_on_side(side, ix, cx);
         self.focus_active(window, cx);
         cx.notify();
     }
@@ -777,12 +784,16 @@ impl Workspace {
     }
 
     pub(super) fn next_tab(&mut self, _: &NextTab, window: &mut Window, cx: &mut Context<Self>) {
-        let ix = (self.active + 1) % self.tabs.len();
+        let ix = self
+            .side_step(true, cx)
+            .unwrap_or((self.active + 1) % self.tabs.len());
         self.activate(ix, window, cx);
     }
 
     pub(super) fn prev_tab(&mut self, _: &PrevTab, window: &mut Window, cx: &mut Context<Self>) {
-        let ix = (self.active + self.tabs.len() - 1) % self.tabs.len();
+        let ix = self
+            .side_step(false, cx)
+            .unwrap_or((self.active + self.tabs.len() - 1) % self.tabs.len());
         self.activate(ix, window, cx);
     }
 

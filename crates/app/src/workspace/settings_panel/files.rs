@@ -125,6 +125,15 @@ fn thumbnail_controls(s: &Settings, cx: &mut Context<SettingsPanel>) -> AnyEleme
         .into_any_element()
 }
 
+on_off_row!(
+    windows_icons,
+    Icon::Image,
+    t!("settings.windows_icons"),
+    Some(t!("settings.windows_icons_desc")),
+    "windows-icons",
+    windows_icons
+);
+
 // Browsing › Clicking and navigating.
 on_off_row!(
     single_click,

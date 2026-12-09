@@ -420,6 +420,11 @@ scaled!(col_attributes, 64.);
 scaled!(col_link_target, 240.);
 scaled!(col_dimensions, 110.);
 scaled!(col_location, 260.);
+scaled!(col_age, 68.);
+// An Age badge: wide enough for its longest text ("10 h 59'"), the same for every row.
+scaled!(age_badge_w, 56.);
+// The age gradient's preview in Settings (the Age column's colors).
+scaled!(age_gradient_w, 340.);
 /// One icon size of the grid: cell size, the area a thumbnail fills, and the kind icon drawn when
 /// there is no thumbnail.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1614,6 +1619,76 @@ pub fn usage_fill(used: f32) -> Rgba {
         signal()
     }
 }
+// --- Semantic: file age ---
+
+/// The Age column's color stops: how old a file is (seconds since it was modified) and the
+/// pastel its badge takes then. Between two stops the color blends on a log scale of the age.
+pub const AGE_STOPS: [(f64, u32); 6] = [
+    (0., 0xF4_A6_8C),          // just now: salmon
+    (3_600., 0xF7_C4_8E),      // 1 hour: apricot
+    (86_400., 0xF2_E8_8F),     // 1 day: yellow
+    (604_800., 0xA8_E6_8C),    // 7 days: green
+    (2_592_000., 0x95_E3_D6),  // 1 month: aqua
+    (31_536_000., 0xD9_D0_F2), // 1 year: lavender
+];
+
+/// Labels under the age gradient in Settings: where its marks are (seconds).
+pub const AGE_MARKS: [f64; 5] = [3_600., 86_400., 604_800., 2_592_000., 31_536_000.];
+
+/// Where `secs` falls on the age gradient, 0 (now) to 1 (a year or more): the stops are evenly
+/// spaced, and between two of them the age goes on a log scale.
+pub fn age_position(secs: f64) -> f32 {
+    let secs = secs.max(0.);
+    let spans = (AGE_STOPS.len() - 1) as f64;
+    let log = |s: f64| (s + 60.).ln();
+    for i in 0..AGE_STOPS.len() - 1 {
+        let (a, b) = (AGE_STOPS[i].0, AGE_STOPS[i + 1].0);
+        if secs <= b {
+            let t = ((log(secs) - log(a)) / (log(b) - log(a))).clamp(0., 1.);
+            return ((i as f64 + t) / spans) as f32;
+        }
+    }
+    1.
+}
+
+/// Badge fill of a file modified `secs` ago (the Age column, with its colors on). Files older
+/// than a year keep the last stop's color.
+pub fn age_fill(secs: f64) -> Rgba {
+    let pos = age_position(secs);
+    let at = |i: usize| age_position(AGE_STOPS[i].0);
+    let mut i = 0;
+    while i + 2 < AGE_STOPS.len() && pos > at(i + 1) {
+        i += 1;
+    }
+    let (a, b) = (hex(AGE_STOPS[i].1), hex(AGE_STOPS[i + 1].1));
+    let span = (at(i + 1) - at(i)).max(f32::EPSILON);
+    let t = ((pos - at(i)) / span).clamp(0., 1.);
+    let mix = |x: f32, y: f32| x + (y - x) * t;
+    let mut c = Rgba {
+        r: mix(a.r, b.r),
+        g: mix(a.g, b.g),
+        b: mix(a.b, b.b),
+        a: 1.,
+    };
+    if is_dark() {
+        // A little deeper on a dark list, so the badge doesn't glare.
+        c.r *= 0.88;
+        c.g *= 0.88;
+        c.b *= 0.88;
+    }
+    c
+}
+
+/// The color of the gradient's stop `i` (Settings' preview bar).
+pub fn age_stop(i: usize) -> Rgba {
+    hex(AGE_STOPS[i.min(AGE_STOPS.len() - 1)].1)
+}
+
+/// Text on an age badge: dark on every pastel, in both themes.
+pub const fn on_age() -> Rgba {
+    hex(0x1F_1F_1F)
+}
+
 /// Error InfoBar fill; text on it stays `text()` (>= 10:1), only the icon uses `danger()`.
 pub fn danger_surface() -> Rgba {
     p().danger_surface

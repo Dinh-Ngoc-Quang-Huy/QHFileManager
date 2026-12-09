@@ -70,6 +70,9 @@ pub(super) struct State {
     applied: bool,
     /// The current sort is the Downloads default (newest first): nothing remembered or picked
     downloads: bool,
+    /// The folder shown is the Downloads known folder (grouped by date, as File Explorer does,
+    /// with "Group Downloads by date" on)
+    in_downloads: bool,
     /// `FolderViewStore::resets` last seen
     resets: u64,
     /// The memory had finished loading when last seen
@@ -88,6 +91,7 @@ impl State {
             enabled,
             applied: false,
             downloads: false,
+            in_downloads: false,
             resets: store.resets(),
             loaded: store.loaded(),
             defaults,
@@ -155,6 +159,7 @@ impl Explorer {
     }
 
     fn apply_folder_view(&mut self, target: &Path, cx: &mut Context<Self>) {
+        self.folder_view.in_downloads = self.is_downloads(target);
         if !self.folder_view.enabled || self.columns_move(target) {
             return;
         }
@@ -170,6 +175,13 @@ impl Explorer {
         self.sort = sort;
         self.set_icon_size(remembered.map_or(self.folder_view.defaults.2, |v| v.icons));
         self.set_view_mode(view, cx);
+    }
+
+    /// Whether the list is split into sections: the "Group rows" setting, or Downloads with
+    /// "Group Downloads by date" on (Today, Yesterday, Last week, ... as in File Explorer).
+    pub(crate) fn groups_rows(&self) -> bool {
+        self.display.group_rows
+            || (crate::prefs::downloads_by_date() && self.folder_view.in_downloads)
     }
 
     /// Whether `path` is the Downloads known folder (from the places loaded off the UI thread; none
@@ -325,6 +337,18 @@ impl Explorer {
     /// The places (and with them the Downloads folder) arrived, maybe after this tab opened its
     /// folder.
     pub(super) fn folder_view_on_places(&mut self, cx: &mut Context<Self>) {
+        // The folder shown turned out to be Downloads (the places came after it opened): its
+        // date sections, with the list sorted again to make them.
+        let in_downloads = self
+            .display_path()
+            .map(Path::to_path_buf)
+            .is_some_and(|p| self.is_downloads(&p));
+        if in_downloads != self.folder_view.in_downloads {
+            self.folder_view.in_downloads = in_downloads;
+            if crate::prefs::downloads_by_date() {
+                self.apply_sort(self.sort, cx);
+            }
+        }
         // Before the memory is loaded, its own arrival decides (a remembered view wins)
         if self.folder_view.loaded {
             self.apply_downloads_default(cx);

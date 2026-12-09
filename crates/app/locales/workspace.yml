@@ -6,6 +6,39 @@ _version: 2
 # %{name} is substituted; %USERPROFILE% (no braces) is left as is.
 
 # ─── Sidebar
+sidebar.drives:
+  en: "Drives"
+  zh-TW: "磁碟機"
+  zh-CN: "驱动器"
+  de: "Laufwerke"
+  es: "Unidades"
+  pt-BR: "Unidades"
+  ja: "ドライブ"
+  ru: "Диски"
+  fr: "Lecteurs"
+  ko: "드라이브"
+sidebar.cloud:
+  en: "Cloud"
+  zh-TW: "雲端"
+  zh-CN: "云"
+  de: "Cloud"
+  es: "Nube"
+  pt-BR: "Nuvem"
+  ja: "クラウド"
+  ru: "Облако"
+  fr: "Cloud"
+  ko: "클라우드"
+sidebar.history:
+  en: "History"
+  zh-TW: "記錄"
+  zh-CN: "历史记录"
+  de: "Verlauf"
+  es: "Historial"
+  pt-BR: "Histórico"
+  ja: "履歴"
+  ru: "История"
+  fr: "Historique"
+  ko: "기록"
 sidebar.this_pc:
   en: This PC
   zh-TW: 此電腦

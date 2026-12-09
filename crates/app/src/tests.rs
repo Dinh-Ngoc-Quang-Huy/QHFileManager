@@ -2770,6 +2770,7 @@ fn saved_tab(path: &str, home: bool) -> crate::settings::SessionTab {
         home,
         page: None,
         expanded: Vec::new(),
+        side: 0,
         other: serde_json::Map::new(),
     }
 }

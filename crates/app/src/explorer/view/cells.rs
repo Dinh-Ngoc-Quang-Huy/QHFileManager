@@ -654,6 +654,57 @@ pub(crate) fn date_cell(text: SharedString, width: Pixels) -> gpui::Div {
         .child(text)
 }
 
+/// How long ago `time` was, short: `8'` (minutes), `2 h 16'`, `21 h`, `8 d`, `1.5 y`. Empty for
+/// no time; a time in the future counts as now.
+pub(crate) fn age_text(time: Option<std::time::SystemTime>) -> SharedString {
+    let Some(time) = time else {
+        return SharedString::default();
+    };
+    let secs = std::time::SystemTime::now()
+        .duration_since(time)
+        .map_or(0, |d| d.as_secs());
+    let mins = secs / 60;
+    let hours = mins / 60;
+    let days = hours / 24;
+    SharedString::from(match () {
+        () if mins < 60 => format!("{mins}'"),
+        () if hours < 10 => format!("{hours} h {}'", mins % 60),
+        () if hours < 24 => format!("{hours} h"),
+        () if days < 365 => format!("{days} d"),
+        () => format!("{:.1} y", days as f64 / 365.),
+    })
+}
+
+/// The Age column's cell: how long ago `time` was, on a badge colored by it (or plain text with
+/// the colors off).
+pub(crate) fn age_cell(time: Option<std::time::SystemTime>, width: Pixels) -> gpui::Div {
+    let text = age_text(time);
+    let cell = div().w(width).flex_none().flex().items_center();
+    if text.is_empty() {
+        return cell;
+    }
+    let secs = time
+        .and_then(|t| std::time::SystemTime::now().duration_since(t).ok())
+        .map_or(0., |d| d.as_secs_f64());
+    // Every badge is the same width, its text centered, so the column reads as one bar.
+    let badge = div()
+        .w(theme::age_badge_w())
+        .max_w_full()
+        .flex_none()
+        .flex()
+        .justify_center()
+        .px(theme::s_4())
+        .rounded(theme::r_4())
+        .truncate()
+        .text_size(theme::fs_12());
+    let badge = if crate::prefs::age_colors() {
+        badge.bg(theme::age_fill(secs)).text_color(theme::on_age())
+    } else {
+        badge.text_color(theme::text_muted())
+    };
+    cell.child(badge.child(text))
+}
+
 /// Cloud file state after the name, like Explorer: a cloud for online-only; inside sync roots a
 /// check for local files, a filled one for "Always keep on this device", arrows while syncing and
 /// a warning for files that aren't synced. Hover names the state. Reads attributes and

@@ -94,6 +94,7 @@ impl Workspace {
                 pinned: tab.pinned,
                 name: tab.name.clone().filter(|_| tab.pinned),
                 synced: tab.synced && panes.len() > 1,
+                side: tab.side,
                 home: self.tab_has_home(ix),
                 page: self.tab_page(ix),
                 panes,
