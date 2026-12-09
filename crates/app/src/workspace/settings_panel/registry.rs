@@ -656,6 +656,15 @@ pub(super) static ROWS: &[Row] = &[
         &appearance::density_options(),
         &s.density
     ))),
+    Row::new(
+        (P::Appearance, G::Type, 35),
+        "small-text",
+        "settings.small_text",
+        appearance::small_text,
+    )
+    .sub()
+    .words(&["font", "size", "text", "smaller", "commander"])
+    .holds(on_off!(small_text)),
     // Where the layout editor and the way back to the built-in arrangement can always be found,
     // whatever was hidden; the arrangement itself isn't a setting of any row (`layout.rs`).
     Row::new(

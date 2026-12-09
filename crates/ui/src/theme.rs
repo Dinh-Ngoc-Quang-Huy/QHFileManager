@@ -143,6 +143,39 @@ pub fn scaled_px(base: f32) -> Pixels {
     px(base * scale_pct() as f32 / 100.)
 }
 
+/// "Small text": the interface's text at about 6/7 of its size (14 px body text at 12 px, as in
+/// two-pane file managers), never below 11 px; spacing and rows keep their sizes.
+static SMALL_TEXT: AtomicBool = AtomicBool::new(false);
+
+/// Sets "Small text". Returns whether it changed; every window repaints.
+pub fn set_small_text(small: bool) -> bool {
+    if SMALL_TEXT.swap(small, Ordering::Relaxed) == small {
+        return false;
+    }
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
+/// A text size `base` px at 100%, at the current scale and text size.
+pub fn text_px(base: f32) -> Pixels {
+    let base = if SMALL_TEXT.load(Ordering::Relaxed) {
+        (base * 6. / 7.).round().max(base.min(11.))
+    } else {
+        base
+    };
+    scaled_px(base)
+}
+
+macro_rules! text_scaled {
+    ($name:ident, $base:expr) => {
+        #[doc = concat!(stringify!($base), " px text at 100%, at the current scale and text size.")]
+        #[inline]
+        pub fn $name() -> Pixels {
+            text_px($base)
+        }
+    };
+}
+
 macro_rules! scaled {
     ($name:ident, $base:expr) => {
         #[doc = concat!(stringify!($base), " px at 100%, at the current scale.")]
@@ -155,20 +188,20 @@ macro_rules! scaled {
 
 // Tiny marks beside other text only (a menu button's access key, counts and sort numbers);
 // everything else reads at 12 px or more, key labels too (`components::Keycap`).
-scaled!(fs_11, 11.);
+text_scaled!(fs_11, 11.);
 // Secondary text: dates, types, sizes, captions, hints; a panel's labels.
-scaled!(fs_12, 12.);
+text_scaled!(fs_12, 12.);
 // Dense body: card headings, Properties' labels, the corner cards' text.
-scaled!(fs_13, 13.);
+text_scaled!(fs_13, 13.);
 // Body: list names, menu items, sidebar items, a nav group's heading, settings rows, dialog text
 // (WinUI's body size).
-scaled!(fs_14, 14.);
+text_scaled!(fs_14, 14.);
 // A dialog's title and a page's section headings, semibold.
-scaled!(fs_15, 15.);
+text_scaled!(fs_15, 15.);
 // A window's or a hero's title (Properties, About), semibold.
-scaled!(fs_20, 20.);
+text_scaled!(fs_20, 20.);
 // Page titles (Home, Settings), semibold.
-scaled!(fs_24, 24.);
+text_scaled!(fs_24, 24.);
 
 // --- Spacing and heights (multiples of 4) ---
 

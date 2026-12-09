@@ -973,6 +973,8 @@ pub(crate) struct Settings {
     pub(crate) background_opacity: u8,
     /// Interface scale in percent (80..=150), on top of the Windows DPI scale.
     pub(crate) ui_scale: u32,
+    /// Text at about 6/7 of its size (body 12 px), rows and spacing as they are.
+    pub(crate) small_text: bool,
     /// Dragged sidebar width at 100% scale; 0 is the default width.
     pub(crate) sidebar_width: f32,
     /// Height of the sidebar's places (favorites, This PC, Network) above the tabs, dragged on the
@@ -1325,6 +1327,7 @@ impl Default for Settings {
             search_button: false,
             commander_sidebar: false,
             compact_path: false,
+            small_text: false,
             downloads_by_date: true,
             show_age: false,
             age_colors: true,
