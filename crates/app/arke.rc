@@ -14,11 +14,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Arke contributors"
+      VALUE "CompanyName", "Quang Huy, based on Arke"
       VALUE "FileDescription", "QHFileManager"
       VALUE "FileVersion", "@VERSION@"
-      VALUE "InternalName", "arke"
-      VALUE "OriginalFilename", "arke.exe"
+      VALUE "InternalName", "QHFileManager"
+      VALUE "OriginalFilename", "QHFileManager.exe"
       VALUE "ProductName", "QHFileManager"
       VALUE "ProductVersion", "@VERSION@"
     END

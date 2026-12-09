@@ -335,7 +335,10 @@ fn the_name_shows_wherever_the_drive_does(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| v.tab_title().to_string()),
         "Backup (Z:)"
     );
-    assert_eq!(cx.window_title().as_deref(), Some("Backup (Z:) - QHFileManager"));
+    assert_eq!(
+        cx.window_title().as_deref(),
+        Some("Backup (Z:) - QHFileManager")
+    );
     let crumbs = super::path_bar::crumbs(cx);
     assert_eq!(crumbs, ["Backup (Z:)"]);
 

@@ -240,7 +240,7 @@ fn running_copies() -> Vec<PathBuf> {
             let stem = path
                 .file_stem()
                 .map_or_default(|n| n.to_string_lossy().to_lowercase());
-            is_exe && stem.starts_with("arke") && stem != "arke-indexd"
+            is_exe && (stem.starts_with("arke") || stem == "qhfilemanager") && stem != "arke-indexd"
         })
         .collect()
 }

@@ -220,7 +220,9 @@ fn is_arke_exe(name: &str) -> bool {
     let stem = path
         .file_stem()
         .map_or_default(|s| s.to_string_lossy().to_ascii_lowercase());
-    exe && (stem == "arke" || (stem.starts_with("arke-") && stem != "arke-indexd"))
+    exe && (stem == "arke"
+        || stem == "qhfilemanager"
+        || (stem.starts_with("arke-") && stem != "arke-indexd"))
 }
 
 /// The exe path inside `"<exe>"<suffix>`.
@@ -1291,6 +1293,7 @@ mod tests {
             "arke-0.1.1.exe",
             "arke-0.1.1-arm64.exe",
             "arke-0.2.0-nightly.20261112.exe",
+            "QHFileManager.exe",
         ] {
             assert!(is_arke_exe(name), "{name}");
         }
