@@ -670,7 +670,8 @@ pub(crate) fn age_text(time: Option<std::time::SystemTime>) -> SharedString {
         () if mins < 60 => format!("{mins}'"),
         () if hours < 10 => format!("{hours} h {}'", mins % 60),
         () if hours < 24 => format!("{hours} h"),
-        () if days < 365 => format!("{days} d"),
+        () if days < 60 => format!("{days} d"),
+        () if days < 365 => format!("{} M", days / 30),
         () => format!("{:.1} y", days as f64 / 365.),
     })
 }
@@ -686,19 +687,19 @@ pub(crate) fn age_cell(time: Option<std::time::SystemTime>, width: Pixels) -> gp
     let secs = time
         .and_then(|t| std::time::SystemTime::now().duration_since(t).ok())
         .map_or(0., |d| d.as_secs_f64());
-    // Every badge is the same width, its text centered, so the column reads as one bar.
+    // Every badge is the same width, square and nearly the row's height, its text at the right,
+    // so the column reads as one colored bar (as in two-pane file managers).
     let badge = div()
         .w(theme::age_badge_w())
+        .h(theme::age_badge_h())
         .max_w_full()
         .flex_none()
         .flex()
-        .justify_center()
-        .px(theme::s_4())
-        .rounded(theme::r_4())
+        .items_center()
+        .justify_end()
+        .px(theme::scaled_px(3.))
         .truncate()
-        // The list's own text size, a little heavier: dark text on a light fill reads thin.
-        .text_size(theme::fs_14())
-        .font_weight(gpui::FontWeight::MEDIUM);
+        .text_size(theme::fs_14());
     let badge = if crate::prefs::age_colors() {
         badge.bg(theme::age_fill(secs)).text_color(theme::on_age())
     } else {

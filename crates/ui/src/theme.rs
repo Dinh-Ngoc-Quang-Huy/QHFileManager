@@ -303,7 +303,7 @@ scaled!(rail_w, 52.);
 /// the density setting.
 static ROOM: AtomicU32 = AtomicU32::new(1);
 
-/// How tightly rows and the frame are packed (Settings › Appearance › Density).
+/// How tightly rows and the frame are packed (Settings â€º Appearance â€º Density).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Density {
@@ -461,7 +461,9 @@ scaled!(col_location, 260.);
 scaled!(col_age, 68.);
 // An Age badge: wide enough for its longest text ("10 h 59'"), the same for every row.
 // Grows with the text size, as its text is the list's body size.
-text_scaled!(age_badge_w, 60.);
+text_scaled!(age_badge_w, 50.);
+// The badge's height: nearly the row's, at the list's text size.
+text_scaled!(age_badge_h, 18.);
 // The age gradient's preview in Settings (the Age column's colors).
 scaled!(age_gradient_w, 340.);
 /// One icon size of the grid: cell size, the area a thumbnail fills, and the kind icon drawn when
@@ -1704,7 +1706,7 @@ pub const AGE_STOPS: [(f64, u32); 6] = [
     (86_400., 0xF2_E8_8F),     // 1 day: yellow
     (604_800., 0xA8_E6_8C),    // 7 days: green
     (2_592_000., 0x95_E3_D6),  // 1 month: aqua
-    (31_536_000., 0xD9_D0_F2), // 1 year: lavender
+    (31_536_000., 0x8F_B4_F2), // 1 year: blue
 ];
 
 /// Labels under the age gradient in Settings: where its marks are (seconds).
@@ -1739,19 +1741,12 @@ pub fn age_fill(secs: f64) -> Rgba {
     let span = (at(i + 1) - at(i)).max(f32::EPSILON);
     let t = ((pos - at(i)) / span).clamp(0., 1.);
     let mix = |x: f32, y: f32| x + (y - x) * t;
-    let mut c = Rgba {
+    Rgba {
         r: mix(a.r, b.r),
         g: mix(a.g, b.g),
         b: mix(a.b, b.b),
         a: 1.,
-    };
-    if is_dark() {
-        // A little deeper on a dark list, so the badge doesn't glare.
-        c.r *= 0.88;
-        c.g *= 0.88;
-        c.b *= 0.88;
     }
-    c
 }
 
 /// The color of the gradient's stop `i` (Settings' preview bar).
@@ -1761,7 +1756,7 @@ pub fn age_stop(i: usize) -> Rgba {
 
 /// Text on an age badge: dark on every pastel, in both themes.
 pub const fn on_age() -> Rgba {
-    hex(0x1F_1F_1F)
+    hex(0x00_00_00)
 }
 
 /// Error InfoBar fill; text on it stays `text()` (>= 10:1), only the icon uses `danger()`.
