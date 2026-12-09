@@ -180,8 +180,12 @@ impl Explorer {
     /// Whether the list is split into sections: the "Group rows" setting, or Downloads with
     /// "Group Downloads by date" on (Today, Yesterday, Last week, ... as in File Explorer).
     pub(crate) fn groups_rows(&self) -> bool {
-        self.display.group_rows
-            || (crate::prefs::downloads_by_date() && self.folder_view.in_downloads)
+        self.display.group_rows || self.downloads_dated()
+    }
+
+    /// Downloads with "Group Downloads by date" on: sections by date modified whatever the sort.
+    pub(crate) fn downloads_dated(&self) -> bool {
+        crate::prefs::downloads_by_date() && self.folder_view.in_downloads
     }
 
     /// Whether `path` is the Downloads known folder (from the places loaded off the UI thread; none

@@ -88,6 +88,9 @@ pub struct DayBuckets {
     pub day: i64,
     /// Local offset from UTC, in seconds.
     pub offset: i64,
+    /// Sections by date modified whatever the sort column, newest first, the chosen sort within
+    /// each (File Explorer's Downloads): folders go into them too.
+    pub by_modified: bool,
 }
 
 /// A date section, in time order (oldest first): unknown dates, then years, then the relative
@@ -190,9 +193,10 @@ impl SortSpec {
     /// the primary column, which is a date, with folders kept apart (mixed, they already do).
     #[must_use]
     pub fn date_sections(&self) -> Option<DayBuckets> {
-        self.sections.filter(|_| {
-            self.folders_apart()
-                && matches!(self.column, SortColumn::Modified | SortColumn::Created)
+        self.sections.filter(|days| {
+            days.by_modified
+                || (self.folders_apart()
+                    && matches!(self.column, SortColumn::Modified | SortColumn::Created))
         })
     }
 
@@ -314,7 +318,12 @@ impl SortSpec {
                 .section(self.date_of(a))
                 .cmp(&days.section(self.date_of(b)));
             if ord != Ordering::Equal {
-                return if self.ascending { ord } else { ord.reverse() };
+                // By date modified whatever the sort: the newest section first, always.
+                return if days.by_modified || !self.ascending {
+                    ord.reverse()
+                } else {
+                    ord
+                };
             }
         }
         if self.folders_apart() {
@@ -351,9 +360,12 @@ impl SortSpec {
         if self.ascending { ord } else { ord.reverse() }
     }
 
-    /// The date the date sections go by: the primary column's.
-    const fn date_of(&self, e: &Entry) -> Option<std::time::SystemTime> {
-        if matches!(self.column, SortColumn::Created) {
+    /// The date the date sections go by: the primary column's (date modified for sections by
+    /// date modified).
+    fn date_of(&self, e: &Entry) -> Option<std::time::SystemTime> {
+        if matches!(self.column, SortColumn::Created)
+            && !self.sections.is_some_and(|d| d.by_modified)
+        {
             e.created
         } else {
             e.modified
@@ -370,7 +382,7 @@ impl SortSpec {
         if matches_column(self.column, SortColumn::Name) {
             crate::collate::prepare(entries);
         }
-        if let Some(days) = self.date_sections() {
+        if let Some(days) = self.date_sections().filter(|d| !d.by_modified) {
             // Sorted as usual, the folder block and the file block are each in date order, so
             // one merge by section puts the folders into their sections: the section of each
             // item is worked out once, and the sort costs about what it does ungrouped.
@@ -1003,6 +1015,7 @@ mod tests {
         let days = DayBuckets {
             day: days_from_civil(2026, 11, 10),
             offset: 8 * 3600,
+            by_modified: false,
         };
         let day = |n: i64| {
             let secs = n * 86_400 - days.offset + 12 * 3600;
@@ -1023,11 +1036,62 @@ mod tests {
     /// when oldest first and trail when newest first (before files), or lead either way (always
     /// first); mixed with files, the sections change nothing.
     #[test]
+    fn sections_by_date_modified_hold_whatever_the_sort() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let days = DayBuckets {
+            day: days_from_civil(2026, 11, 10),
+            offset: 0,
+            by_modified: true,
+        };
+        let at = |name: &str, kind, ago: u64| {
+            let today = u64::try_from(days.day).unwrap() * 86_400 + 12 * 3600;
+            Entry::new(
+                name,
+                kind,
+                1,
+                Some(UNIX_EPOCH + Duration::from_secs(today - ago * 86_400)),
+                0,
+            )
+        };
+        let entries = vec![
+            at("b-old.txt", EntryKind::File, 400),
+            at("z-new.txt", EntryKind::File, 0),
+            at("a-old.txt", EntryKind::File, 401),
+            at("m-new", EntryKind::Dir, 0),
+        ];
+        let order = |spec: SortSpec| {
+            let mut v = entries.clone();
+            spec.sort(&mut v);
+            v.iter().map(|e| e.name.to_string()).collect::<Vec<_>>()
+        };
+        // By name: today's section first, by name within it (the folder first); then last year's.
+        let by_name = SortSpec {
+            sections: Some(days),
+            ..SortSpec::by(SortColumn::Name, true, false)
+        };
+        assert!(by_name.date_sections().is_some());
+        assert_eq!(
+            order(by_name),
+            ["m-new", "z-new.txt", "a-old.txt", "b-old.txt"]
+        );
+        // Name descending: still newest section first.
+        let by_name_down = SortSpec {
+            ascending: false,
+            ..by_name
+        };
+        assert_eq!(
+            order(by_name_down),
+            ["z-new.txt", "m-new", "b-old.txt", "a-old.txt"]
+        );
+    }
+
+    #[test]
     fn date_sections_take_the_folders_in() {
         use std::time::{Duration, UNIX_EPOCH};
         let days = DayBuckets {
             day: days_from_civil(2026, 11, 10),
             offset: 0,
+            by_modified: false,
         };
         let at = |name: &str, kind, ago: u64| {
             let today = u64::try_from(days.day).unwrap() * 86_400 + 12 * 3600;

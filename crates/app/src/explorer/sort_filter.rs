@@ -54,7 +54,11 @@ impl Explorer {
         let grouped =
             self.groups_rows() && !matches!(self.view_mode, ViewMode::Columns | ViewMode::Photos);
         let spec = SortSpec {
-            sections: grouped.then(|| groups::day_buckets(self.services.shell.as_ref())),
+            sections: grouped.then(|| arke_core::DayBuckets {
+                // Downloads: by date modified whatever the sort, as in File Explorer.
+                by_modified: self.downloads_dated(),
+                ..groups::day_buckets(self.services.shell.as_ref())
+            }),
             ..self.sort
         };
         if spec.date_sections().is_some() {

@@ -308,6 +308,7 @@ pub(crate) fn day_buckets(shell: &dyn crate::shell::Shell) -> Today {
     Today {
         day: (utc + offset).div_euclid(86_400),
         offset,
+        by_modified: false,
     }
 }
 
@@ -379,6 +380,16 @@ fn group_of(entry: &Entry, column: SortColumn, folders_apart: bool, today: Today
             "" => t!("group.no_attributes").into_owned(),
             letters => letters.to_owned(),
         },
+    }
+}
+
+/// The column the sections go by: the sort column, or date modified when the list is sorted
+/// into sections by date modified whatever the sort (Downloads).
+const fn section_column(sort: SortColumn, today: Today) -> SortColumn {
+    if today.by_modified {
+        SortColumn::Modified
+    } else {
+        sort
     }
 }
 
@@ -476,8 +487,9 @@ impl Explorer {
         }
         let view = self.view()?;
         let (today, folders_apart) = self.section_basis()?;
+        let column = section_column(self.sort.column, today);
         let cols = self.measured.grid_cols.max(1);
-        let key = (self.sort.column, folders_apart, today.day, cols);
+        let key = (column, folders_apart, today.day, cols);
         if let Some(cached) = self
             .sections
             .cache
@@ -491,7 +503,7 @@ impl Explorer {
         let (rows, _) = build(
             &view,
             |_| 0,
-            self.sort.column,
+            column,
             folders_apart,
             today,
             &self.sections.collapsed,
@@ -576,7 +588,8 @@ impl Explorer {
         }
         let view = self.view()?;
         let (today, folders_apart) = self.section_basis()?;
-        let key = (self.sort.column, folders_apart, today.day);
+        let column = section_column(self.sort.column, today);
+        let key = (column, folders_apart, today.day);
         if let Some(cached) = self
             .sections
             .cache
@@ -600,7 +613,7 @@ impl Explorer {
         let (rows, row_of) = build(
             &view,
             depth,
-            self.sort.column,
+            column,
             folders_apart,
             today,
             &self.sections.collapsed,
@@ -928,6 +941,7 @@ mod tests {
         let today = Today {
             day: 20_000,
             offset: 0,
+            by_modified: false,
         };
         let mut entries = vec![Entry::new("docs", EntryKind::Dir, 0, None, 0)];
         for name in ["a1", "a2", "a3", "a4", "a5", "b1", "b2"] {
@@ -978,6 +992,7 @@ mod tests {
         let today = Today {
             day: days_from_civil(2026, 11, 10),
             offset: 8 * 3600,
+            by_modified: false,
         };
         let g = |ago| date_group(Some(at(today, ago)), today);
         assert_eq!(g(0), t!("group.today"));
@@ -995,6 +1010,7 @@ mod tests {
         let today = Today {
             day: 20_000,
             offset: 0,
+            by_modified: false,
         };
         let entries = vec![
             Entry::new("docs", EntryKind::Dir, 0, None, 0),
@@ -1043,6 +1059,7 @@ mod tests {
         let today = Today {
             day: days_from_civil(2026, 11, 10),
             offset: 0,
+            by_modified: false,
         };
         let spec = arke_core::SortSpec::by(SortColumn::Modified, false, true);
         let with_date = |name: &str, kind, ago| Entry::new(name, kind, 1, Some(at(today, ago)), 0);
@@ -1084,6 +1101,7 @@ mod tests {
         let today = Today {
             day: 20_000,
             offset: 0,
+            by_modified: false,
         };
         let entries = vec![
             Entry::new("docs", EntryKind::Dir, 0, None, 0),
@@ -1115,6 +1133,7 @@ mod tests {
         let today = Today {
             day: 20_000,
             offset: 0,
+            by_modified: false,
         };
         let mut entries = vec![Entry::new("docs", EntryKind::Dir, 0, None, 0)];
         for name in ["a1", "a2", "a3", "b1"] {
