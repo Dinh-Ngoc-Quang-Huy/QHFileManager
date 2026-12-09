@@ -973,7 +973,9 @@ pub(crate) struct Settings {
     pub(crate) background_opacity: u8,
     /// Interface scale in percent (80..=150), on top of the Windows DPI scale.
     pub(crate) ui_scale: u32,
-    /// Text at about 6/7 of its size (body 12 px), rows and spacing as they are.
+    /// Body text size in px (12..=16), other text in proportion; rows and spacing as they are.
+    pub(crate) text_size: u32,
+    /// Before `text_size`: body text at 12 px. Read as `text_size` 12 until a size is chosen.
     pub(crate) small_text: bool,
     /// Dragged sidebar width at 100% scale; 0 is the default width.
     pub(crate) sidebar_width: f32,
@@ -1327,6 +1329,7 @@ impl Default for Settings {
             search_button: false,
             commander_sidebar: false,
             compact_path: false,
+            text_size: 14,
             small_text: false,
             downloads_by_date: true,
             show_age: false,

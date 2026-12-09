@@ -143,25 +143,30 @@ pub fn scaled_px(base: f32) -> Pixels {
     px(base * scale_pct() as f32 / 100.)
 }
 
-/// "Small text": the interface's text at about 6/7 of its size (14 px body text at 12 px, as in
-/// two-pane file managers), never below 11 px; spacing and rows keep their sizes.
-static SMALL_TEXT: AtomicBool = AtomicBool::new(false);
+/// The body text size in px at 100% (list names, menus, sidebar); every other text size follows
+/// it in proportion, never below 11 px. Spacing and rows keep their sizes.
+static TEXT_SIZE: AtomicU32 = AtomicU32::new(14);
 
-/// Sets "Small text". Returns whether it changed; every window repaints.
-pub fn set_small_text(small: bool) -> bool {
-    if SMALL_TEXT.swap(small, Ordering::Relaxed) == small {
+/// The body text sizes Settings offers, in px.
+pub const TEXT_SIZES: [u32; 5] = [12, 13, 14, 15, 16];
+
+/// Sets the body text size (px). Returns whether it changed; every window repaints.
+pub fn set_text_size(px: u32) -> bool {
+    let px = px.clamp(TEXT_SIZES[0], TEXT_SIZES[TEXT_SIZES.len() - 1]);
+    if TEXT_SIZE.swap(px, Ordering::Relaxed) == px {
         return false;
     }
     LOOK.fetch_add(1, Ordering::Relaxed);
     true
 }
 
-/// A text size `base` px at 100%, at the current scale and text size.
+/// A text size `base` px at 100% for 14 px body text, at the current scale and text size.
 pub fn text_px(base: f32) -> Pixels {
-    let base = if SMALL_TEXT.load(Ordering::Relaxed) {
-        (base * 6. / 7.).round().max(base.min(11.))
-    } else {
+    let body = TEXT_SIZE.load(Ordering::Relaxed);
+    let base = if body == 14 {
         base
+    } else {
+        (base * body as f32 / 14.).round().max(base.min(11.))
     };
     scaled_px(base)
 }

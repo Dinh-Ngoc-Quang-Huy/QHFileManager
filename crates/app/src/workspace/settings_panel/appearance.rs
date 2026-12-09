@@ -232,15 +232,27 @@ pub(super) fn density(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElemen
     )
 }
 
-/// "Small text": body text at 12 px instead of 14, as in two-pane file managers.
-pub(super) fn small_text(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+/// The body text size, 12 to 16 px; other text follows in proportion.
+pub(super) fn text_size(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     sub_row_with(
-        t!("settings.small_text"),
-        Some(t!("settings.small_text_desc")),
-        super::rows::switch("small-text", p.s.small_text, |st| {
-            st.small_text = !st.small_text;
-        }),
+        t!("settings.text_size"),
+        Some(t!("settings.text_size_desc")),
+        choice(
+            "text-size",
+            &theme::TEXT_SIZES.map(|px| (px, Cow::Owned(format!("{px} px")))),
+            shown_text_size(p.s),
+            |st, v: u32| {
+                st.text_size = v;
+                st.small_text = false;
+            },
+            p.ui,
+        ),
     )
+}
+
+/// The body text size in effect: 12 while the older "Small text" is on.
+pub(super) fn shown_text_size(s: &crate::settings::Settings) -> u32 {
+    if s.small_text { 12 } else { s.text_size }
 }
 
 /// The background image card's thumbnail.

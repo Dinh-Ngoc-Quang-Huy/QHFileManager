@@ -1922,7 +1922,7 @@ fn chevron_button(
 /// every crumb the same, smaller.
 fn crumb_font(is_last: bool) -> (Pixels, gpui::FontWeight) {
     if crate::prefs::compact_path() {
-        (theme::fs_13(), gpui::FontWeight::NORMAL)
+        (theme::fs_15(), gpui::FontWeight::NORMAL)
     } else if is_last {
         (theme::fs_15(), theme::FW_STRONG)
     } else {
@@ -1933,7 +1933,7 @@ fn crumb_font(is_last: bool) -> (Pixels, gpui::FontWeight) {
 /// Room on either side of a crumb's name.
 fn crumb_pad() -> Pixels {
     if crate::prefs::compact_path() {
-        theme::s_2()
+        theme::scaled_px(1.)
     } else {
         theme::s_6()
     }
@@ -1951,14 +1951,15 @@ fn chevron(
         return div()
             .id(id)
             .a11y(gpui::Role::Button, label)
-            .size(theme::s_20())
+            .w(theme::scaled_px(10.))
+            .h(theme::s_20())
             .flex_none()
             .flex()
             .items_center()
             .justify_center()
             .rounded(theme::r_4())
             .cursor_pointer()
-            .text_size(theme::fs_13())
+            .text_size(theme::fs_14())
             .text_color(theme::text_subtle())
             .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
             .child("\\");

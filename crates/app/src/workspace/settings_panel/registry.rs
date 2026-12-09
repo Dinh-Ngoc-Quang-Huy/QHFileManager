@@ -658,13 +658,16 @@ pub(super) static ROWS: &[Row] = &[
     ))),
     Row::new(
         (P::Appearance, G::Type, 35),
-        "small-text",
-        "settings.small_text",
-        appearance::small_text,
+        "text-size",
+        "settings.text_size",
+        appearance::text_size,
     )
     .sub()
-    .words(&["font", "size", "text", "smaller", "commander"])
-    .holds(on_off!(small_text)),
+    .words(&["font", "size", "text", "smaller", "larger", "commander"])
+    .holds(plain!(text_size, |s| Cow::Owned(format!(
+        "{} px",
+        appearance::shown_text_size(s)
+    )))),
     // Where the layout editor and the way back to the built-in arrangement can always be found,
     // whatever was hidden; the arrangement itself isn't a setting of any row (`layout.rs`).
     Row::new(
