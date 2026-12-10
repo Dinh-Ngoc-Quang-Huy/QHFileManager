@@ -4,8 +4,8 @@
 ;   iscc /DAppVersion=0.12.2 /DSourceExe=..\target\release\QHFileManager.exe /O<out> installer\qhfilemanager.iss
 ;
 ; cap-nhat-tu-arke.ps1 (beside the repository) runs this after a release build. It installs for
-; the current user by default (%LOCALAPPDATA%\Programs\QHFileManager, no administrator approval);
-; the first dialog also offers "all users" (Program Files). Settings stay in %APPDATA%\Arke.
+; all users by default (C:\Program Files\QHFileManager, with administrator approval); the first
+; dialog also offers "only for me" (%LOCALAPPDATA%\Programs\QHFileManager). Settings stay in %APPDATA%\Arke.
 ; See arke.iss for RedirectionGuard, the COM class and the uninstall steps, which work the same.
 
 ; 6.7.0 to 6.7.3 pass RedirectionGuard on to the programs [Run] starts (see above).
@@ -49,7 +49,9 @@ VersionInfoDescription=QHFileManager setup
 DefaultDirName={autopf}\QHFileManager
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
-PrivilegesRequired=lowest
+; All users (C:\Program Files\QHFileManager) by default, which asks for administrator approval;
+; the first dialog still offers "only for me" (%LOCALAPPDATA%\Programs, no approval).
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed={#ArchAllowed}
 ArchitecturesInstallIn64BitMode={#ArchAllowed}
