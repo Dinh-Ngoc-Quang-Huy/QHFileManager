@@ -1920,12 +1920,39 @@ fn load(path: &Path) -> Option<Settings> {
 /// file (a first run). A file that is there but can't be read is not a first run: defaults are
 /// used, as before, but the file is copied aside first ([`keep_unreadable`]), since the next change
 /// saves the defaults over it. This runs once per start, so a start makes at most one copy.
+impl Settings {
+    /// QHFileManager's look on a first run (no settings file yet): two panes, a pure black dark
+    /// theme, 12 px text, compact rows, colored Age badges, the card sidebar and a compact path,
+    /// with the pane bar's Paste, New folder, Preview and Split buttons taken off.
+    pub(crate) fn first_run() -> Self {
+        Self {
+            dual_pane: true,
+            show_age: true,
+            age_colors: true,
+            windows_icons: true,
+            search_button: true,
+            commander_sidebar: true,
+            compact_path: true,
+            text_size: 12,
+            density: Density::Compact,
+            font: "Segoe UI".to_owned(),
+            theme: ThemeMode::Dark,
+            dark_shade: DarkShade::Amoled,
+            material: Material::Solid,
+            pane_bar_hidden: ["paste", "new_folder", "preview", "split"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..Self::default()
+        }
+    }
+}
+
 fn read_at_start(path: &Path) -> (Settings, bool) {
     if let Some(settings) = load(path) {
         return (settings, false);
     }
     if !path.exists() {
-        return (Settings::default(), true);
+        return (Settings::first_run(), true);
     }
     keep_unreadable(path);
     (Settings::default(), false)
@@ -3722,7 +3749,7 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         let (settings, first_run) = read_at_start(&path);
         assert!(first_run, "no file: a first run");
-        assert_eq!(settings, Settings::default());
+        assert_eq!(settings, Settings::first_run());
         std::fs::write(&path, br#"{"show_hidden": true, "material": "glass"}"#).unwrap();
         let (settings, first_run) = read_at_start(&path);
         assert!(settings.show_hidden && !first_run);
