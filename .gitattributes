@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+# QHFileManager: keep our README when merging Arke updates (needs: git config merge.ours.driver true)
+README.md merge=ours
