@@ -55,8 +55,44 @@ actions!(
 
 /// Empty space kept at the end of the path bar so there's always somewhere to click to edit the
 /// path (the breadcrumbs collapse before eating into it).
+/// The width of a › between crumbs: with "Compact path" the narrow `\` (`chevron`).
+fn chevron_w() -> Pixels {
+    if crate::prefs::compact_path() {
+        theme::scaled_px(10.)
+    } else {
+        theme::s_20()
+    }
+}
+
+/// Splits crumbs of `widths` (each with its leading ›) into lines no wider than `avail`: how many
+/// crumbs go on each line, each line filled before the next starts and holding at least one.
+fn wrap_crumbs(widths: &[Pixels], avail: Pixels) -> Vec<usize> {
+    let mut lines = Vec::new();
+    let mut count = 0;
+    let mut used = Pixels::ZERO;
+    for w in widths {
+        if count > 0 && used + *w > avail {
+            lines.push(count);
+            count = 0;
+            used = Pixels::ZERO;
+        }
+        count += 1;
+        used += *w;
+    }
+    if count > 0 {
+        lines.push(count);
+    }
+    lines
+}
+
 fn path_blank_min() -> gpui::Pixels {
-    crate::theme::scaled_px(40.)
+    // "Compact path" wraps rather than folding: a click edits on the lines below the first too,
+    // so the blank end only keeps the crumbs off the buttons.
+    if crate::prefs::compact_path() {
+        crate::theme::scaled_px(8.)
+    } else {
+        crate::theme::scaled_px(40.)
+    }
 }
 /// The path bar's fill and line (#646): the search box's (`components::search_field`), so both
 /// read as the same kind of field. At rest the light wash with a clear line, set apart from the
@@ -881,7 +917,7 @@ impl Explorer {
             .map(|(i, (label, _))| {
                 // Same sizes as `crumb_piece`: the current folder is larger and semibold.
                 let (size, weight) = crumb_font(i == last);
-                let chevron = if i > 0 { theme::s_20() } else { px(0.) };
+                let chevron = if i > 0 { chevron_w() } else { px(0.) };
                 chevron + text_w(label, size, weight) + pad
             })
             .collect();
@@ -932,7 +968,7 @@ impl Explorer {
             Pixels::ZERO
         };
         // The two ›, and the button of the recent locations.
-        px(2.) + theme::s_4() * 2. + theme::s_20() * 3. + path_blank_min() + magnifier
+        px(2.) + theme::s_4() * 2. + chevron_w() * 2. + theme::s_20() + path_blank_min() + magnifier
     }
 
     /// Segments to draw (index, name and path; None is the collapsed "…"), total count, and the
@@ -1202,6 +1238,14 @@ impl Explorer {
         // Wrapping, the leading and trailing › go in the crumbs' row, so they flow with them
         // rather than standing apart at the bar's ends.
         let (lead_out, lead_in) = if wraps { (None, lead) } else { (lead, None) };
+        // Wrapping: how many crumbs go on each line, from their measured widths and the bar's
+        // room after its buttons, the blank end and the bar's own edges (`path_chrome`).
+        let lines = (wraps && !on_home && self.path_bar.slot.get() > px(0.)).then(|| {
+            let (widths, _) = Self::crumb_widths(&self.display_crumbs(), window);
+            let avail =
+                self.path_bar.slot.get() - self.path_chrome() - self.search_tag_width(window);
+            wrap_crumbs(&widths, avail)
+        });
         let (tail_out, tail_in) = if wraps { (None, tail) } else { (tail, None) };
         // Tabs in the title bar: the magnifier at the bar's end turns it into the search box.
         let magnifier =
@@ -1225,16 +1269,35 @@ impl Explorer {
                 )
             })
             .children(lead_out)
-            .child(
+            .child(if let Some(lines) = lines {
+                // The path on as many lines as it takes, each filled before the next starts.
+                let mut crumbs = crumbs.into_iter();
+                let mut lead_in = lead_in;
+                let mut tail_in = tail_in;
+                let count = lines.len();
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .children(lines.into_iter().enumerate().map(|(n, take)| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .min_w_0()
+                            .children(lead_in.take())
+                            .children(crumbs.by_ref().take(take))
+                            .when(n + 1 == count, |row| row.children(tail_in.take()))
+                    }))
+            } else {
                 div()
                     .flex()
                     .items_center()
                     .min_w_0()
-                    .when(wraps, |row| row.flex_1().flex_wrap())
                     .children(lead_in)
                     .children(crumbs)
-                    .children(tail_in),
-            )
+                    .children(tail_in)
+            })
             .children(search_tag)
             .children(tail_out)
             // The blank end: a click edits the path. Tooltip only here, so it doesn't cover the
@@ -2224,5 +2287,20 @@ mod tests {
             names(true, true),
             ["ProgramData", "System Volume Information", "Users"]
         );
+    }
+}
+
+#[cfg(test)]
+mod wrap_tests {
+    use gpui::px;
+
+    #[test]
+    fn a_line_fills_before_the_next_starts() {
+        let widths = [px(40.), px(60.), px(50.), px(30.)];
+        assert_eq!(super::wrap_crumbs(&widths, px(1000.)), [4]);
+        assert_eq!(super::wrap_crumbs(&widths, px(150.)), [3, 1]);
+        assert_eq!(super::wrap_crumbs(&widths, px(100.)), [2, 2]);
+        // A crumb wider than the room still gets a line of its own.
+        assert_eq!(super::wrap_crumbs(&[px(300.), px(20.)], px(100.)), [1, 1]);
     }
 }
