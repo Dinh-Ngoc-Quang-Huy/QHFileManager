@@ -617,8 +617,8 @@ pub(in crate::explorer) fn size_cell(
         .flex_none()
         .flex()
         .justify_end()
-        // The dates and Size share one size, a step under the names.
-        .text_size(theme::fs_12())
+        // Age, the dates and Size share one size, a step under the names.
+        .text_size(theme::fs_13())
         .text_color(if subtle {
             theme::text_subtle()
         } else {
@@ -651,7 +651,7 @@ pub(crate) fn date_cell(text: SharedString, width: Pixels) -> gpui::Div {
         .flex_none()
         // A narrow column cuts the text; it never draws over the next one.
         .truncate()
-        .text_size(theme::fs_12())
+        .text_size(theme::fs_13())
         .text_color(theme::text_muted())
         .child(text)
 }
@@ -701,7 +701,7 @@ pub(crate) fn age_cell(time: Option<std::time::SystemTime>, width: Pixels) -> gp
         .justify_end()
         .px(theme::scaled_px(3.))
         .truncate()
-        .text_size(theme::fs_14());
+        .text_size(theme::fs_13());
     let badge = if crate::prefs::age_colors() {
         badge.bg(theme::age_fill(secs)).text_color(theme::on_age())
     } else {

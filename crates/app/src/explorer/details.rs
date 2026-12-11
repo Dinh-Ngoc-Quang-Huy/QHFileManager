@@ -607,12 +607,12 @@ impl Explorer {
                 };
                 text_w(
                     &self.date_text(time, crate::prefs::full_dates()),
-                    theme::fs_12(),
+                    theme::fs_13(),
                 )
             }
             Col::Size => {
                 let text = super::view::cells::size_text(entry, self.folder_size(&entry.name)).0;
-                text_w(&text, theme::fs_12())
+                text_w(&text, theme::fs_13())
             }
             Col::Type => text_w(&arke_core::format::type_label(entry), theme::fs_12()),
             Col::Extension => text_w(&shown_extension(entry), theme::fs_12()),
@@ -625,7 +625,7 @@ impl Explorer {
             Col::Age => {
                 text_w(
                     &super::view::cells::age_text(entry.modified),
-                    theme::fs_12(),
+                    theme::fs_13(),
                 ) + theme::s_12()
             }
             // Only search results have it.
@@ -654,13 +654,13 @@ impl Explorer {
             let entry = &hit.entry;
             widths.push(match col {
                 Col::Name => self.name_lead(None) + text_w(&entry.name, theme::fs_14()),
-                Col::Modified => text_w(&self.date_text(entry.modified, true), theme::fs_12()),
+                Col::Modified => text_w(&self.date_text(entry.modified, true), theme::fs_13()),
                 Col::Location => text_w(
                     &super::view::cells::hit_location(base.as_deref(), hit),
                     theme::fs_12(),
                 ),
                 Col::Size if !entry.is_dir_like() => {
-                    text_w(&arke_core::format::format_size(entry.size), theme::fs_12())
+                    text_w(&arke_core::format::format_size(entry.size), theme::fs_13())
                 }
                 _ => px(0.),
             });
