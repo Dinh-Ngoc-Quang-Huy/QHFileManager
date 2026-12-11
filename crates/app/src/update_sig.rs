@@ -13,9 +13,10 @@
 
 use minisign_verify::{PublicKey, Signature};
 
-/// Arke's update keys (minisign public keys). While a key is being replaced, the old and the new
-/// one are both here for a few releases.
-const KEYS: [&str; 1] = ["RWTaWSr3SFSSunIocrKdQcaM3w3q2qEHs+gw6rfwWnfmm41uuixOzGNm"];
+/// QHFileManager's update keys (minisign public keys; `cargo xtask keygen` made the first, its
+/// secret half stays on the publisher's PC, never in the repository). While a key is being
+/// replaced, the old and the new one are both here for a few releases.
+const KEYS: [&str; 1] = ["RWRVuf3l3tQ6uOmB+mH8SbJyqkSSxU0n/0Cx+P6J3jjA63P01Q481Fo3"];
 
 /// Why a download wasn't accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]

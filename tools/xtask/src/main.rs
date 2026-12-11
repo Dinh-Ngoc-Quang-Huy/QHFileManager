@@ -32,6 +32,12 @@
 //!                                                 MINISIGN_SECRET_KEY (.minisig)
 //! cargo xtask sign-check                          check that MINISIGN_SECRET_KEY is the key whose
 //!                                                 public half Arke has, without releasing
+//! cargo xtask keygen <secret key file>             QHFileManager: a new update signing key, its
+//!                                                 secret half written to the file (unencrypted,
+//!                                                 never overwritten), the public half printed for
+//!                                                 crates/app/src/update_sig.rs
+//! cargo xtask sign-file <file> <asset> <version>  QHFileManager: dist/<asset>.minisig for `file`
+//!                                                 with MINISIGN_SECRET_KEY (tools/phat-hanh.ps1)
 //! cargo xtask gpui-patches <export|apply|check> ...
 //!                                                 keep the GPUI changes in third_party as patch
 //!                                                 files against the crates.io packages
@@ -940,6 +946,64 @@ fn check_key(key: &minisign::SecretKey) -> Result<()> {
     Ok(())
 }
 
+/// `cargo xtask keygen <file>`: a new update key. The secret half goes to `file` in the form
+/// [`secret_key_from`] reads, the public half to stdout.
+fn cmd_keygen(args: &[String]) -> Result<()> {
+    use base64::Engine as _;
+    let path = PathBuf::from(
+        args.first()
+            .context("usage: cargo xtask keygen <secret key file>")?,
+    );
+    ensure!(
+        !path.exists(),
+        "{} exists already: a new key would lock out every copy that trusts the old one",
+        path.display()
+    );
+    let pair = minisign::KeyPair::generate_unencrypted_keypair()
+        .map_err(|e| anyhow!("generating the key: {e}"))?;
+    let secret = base64::engine::general_purpose::STANDARD.encode(pair.sk.to_bytes());
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    }
+    std::fs::write(
+        &path,
+        format!("untrusted comment: QHFileManager update signing key, keep it secret\n{secret}\n"),
+    )
+    .with_context(|| format!("writing {}", path.display()))?;
+    // Read back as a release would, so a key that can't sign is caught now.
+    let key = secret_key_from(&std::fs::read_to_string(&path)?)?;
+    let signature = minisign::sign(Some(&pair.pk), &key, &b"check"[..], None, None)
+        .map_err(|e| anyhow!("test signature: {e}"))?;
+    ensure!(
+        minisign::verify(
+            &pair.pk,
+            &signature,
+            std::io::Cursor::new(b"check"),
+            true,
+            false,
+            false
+        )
+        .is_ok(),
+        "the new key doesn't verify its own signature"
+    );
+    println!("{}", pair.pk.to_base64());
+    Ok(())
+}
+
+/// `cargo xtask sign-file <file> <asset> <version>`: signs `file` as release asset `asset` of
+/// `version` into `dist/<asset>.minisig`, checked against the keys built into the app.
+fn cmd_sign_file(args: &[String]) -> Result<()> {
+    let [file, asset, version] = args else {
+        return Err(anyhow!(
+            "usage: cargo xtask sign-file <file> <asset> <version>"
+        ));
+    };
+    std::fs::create_dir_all(root().join("dist"))?;
+    let path = sign(Path::new(file), asset, version, &signing_key()?)?;
+    println!("{}", path.display());
+    Ok(())
+}
+
 /// `cargo xtask sign-check`: the CI secret against the keys built into Arke.
 fn cmd_sign_check() -> Result<()> {
     check_key(&signing_key()?)?;
@@ -1255,9 +1319,11 @@ fn main() -> ExitCode {
         Some("build") => cmd_build(rest).map(|_| ()),
         Some("publish") => cmd_publish(rest),
         Some("sign-check") => cmd_sign_check(),
+        Some("keygen") => cmd_keygen(rest),
+        Some("sign-file") => cmd_sign_file(rest),
         Some("gpui-patches") => gpui_patches::run(&root(), rest),
         _ => Err(anyhow!(
-            "usage: cargo xtask <change|status|version|release-version|i18n|licenses|build|publish|sign-check|gpui-patches> ..."
+            "usage: cargo xtask <change|status|version|release-version|i18n|licenses|build|publish|sign-check|keygen|sign-file|gpui-patches> ..."
         )),
     };
     match result {
