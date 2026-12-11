@@ -39,6 +39,13 @@ không telemetry...) vẫn còn nguyên. Xem mô tả đầy đủ trong [README
 | **Tìm kiếm bằng kính lúp** | Ô tìm kiếm thu thành nút kính lúp (hoặc `Ctrl+F`), nhường chỗ cho tab. |
 | **Downloads theo ngày** | Thư mục Downloads luôn nhóm theo ngày tải (Hôm nay, Hôm qua, Tuần này...), dù sắp xếp theo cột nào. |
 | **Ẩn nút trên thanh khung** | Bỏ các nút Paste, New folder, Preview, Split để ô đường dẫn dài hơn (chuột phải lên nút → Hide). |
+| **Đường dẫn xuống dòng** | Đường dẫn dài tự xuống dòng để luôn thấy đủ, không bị cắt bớt. |
+| **Bấm chậm để đổi tên** | Bấm vào một hàng đã chọn (ở bất kỳ cột nào trong chế độ Details) lần nữa là đổi tên, như File Explorer. |
+| **Dọn file rác** | Chuột phải lên thư mục → **Dọn file rác…**: liệt kê các file `.bak`, `.log`, `.tmp`... trong thư mục và thư mục con để xoá một lần. |
+| **Thêm đuôi vào danh sách rác** | Chuột phải lên một file → **Thêm ".bak" vào file rác** (bấm lại để bỏ ra). |
+| **Quản lý danh sách rác** | Trong **Settings › File operations**, mỗi đuôi là một nút `× .bak` bấm để bỏ; gõ đuôi mới rồi Enter để thêm. |
+| **Tiếng Việt** | Toàn bộ giao diện có tiếng Việt (Settings › General › Language), cùng 10 ngôn ngữ của Arke. |
+| **Tự cập nhật** | App tự kiểm tra bản mới trên [Releases](https://github.com/Dinh-Ngoc-Quang-Huy/QHFileManager/releases), tải ngầm, và cài đè khi bạn đóng app. Mỗi bản được ký số riêng, app chỉ cài bản có chữ ký đúng. |
 
 Lần mở đầu tiên, QHFileManager bật sẵn tất cả các tuỳ chọn trên. Bạn chỉnh lại được trong
 **Settings › Appearance** và **Settings › View**.
@@ -50,7 +57,12 @@ Tải ở trang [Releases](https://github.com/Dinh-Ngoc-Quang-Huy/QHFileManager/
 - **`QHFileManager-<phiên bản>-setup.exe`**: file cài. Mặc định cài cho mọi người dùng vào
   `C:\Program Files\QHFileManager` (cần quyền quản trị); hộp thoại đầu cho chọn cài riêng cho
   mình vào `%LOCALAPPDATA%\Programs` (không cần quyền quản trị). Gỡ trong Settings › Apps.
-- **`QHFileManager.exe`**: bản chạy thẳng, không cần cài.
+- **`QHFileManager-<phiên bản>.exe`**: bản chạy thẳng, không cần cài.
+
+Từ bản **1.0.0**, QHFileManager tự cập nhật: khoảng mỗi giờ app xem Releases có bản mới không, tải
+về ngầm, kiểm tra chữ ký rồi cài đè khi bạn đóng app (lần mở sau là bản mới). Tắt được trong
+**Settings › Updates**. Bản cài vào Program Files sẽ hỏi quyền quản trị (UAC) mỗi lần cập nhật. Các
+bản trước 1.0.0 không tự cập nhật: cài bản 1.0.0 bằng tay một lần.
 
 Yêu cầu Windows 10 (1809) trở lên, bản 64-bit.
 
@@ -71,6 +83,17 @@ cargo build --release --bin QHFileManager
 ```
 
 File chạy nằm ở `target\release\QHFileManager.exe`. Bản build tay không tự kiểm tra cập nhật.
+
+### Phát hành bản mới (cho người giữ repo)
+
+```powershell
+.\tools\phat-hanh.ps1 -Version 1.0.1 -Notes "Sửa lỗi ..."
+```
+
+Script build bản release (có địa chỉ repo để tự cập nhật), tạo file cài, ký từng file bằng khoá
+riêng `%USERPROFILE%\.qhfilemanager\update-signing.key` (không nằm trong repo, nhớ sao lưu) rồi đăng
+lên Releases bằng `gh` (cần `gh auth login`). Thêm `-NoUpload` để chỉ build và ký, file nằm trong
+`dist-qh\<phiên bản>`. Phiên bản mới phải lớn hơn bản trước thì các máy mới nhận.
 
 Tạo file cài (cần [Inno Setup 6](https://jrsoftware.org/isdl.php)):
 
@@ -110,8 +133,10 @@ tại repo này. Thư viện bên thứ ba và giấy phép của chúng: xem [R
 GPU-rendered file explorer for Windows by Koimsurai. It keeps everything Arke does and adds a
 OneCommander-like look: two panes with their own tabs in the title bar, a colored Age column, a
 pure black "Dark AMOLED" style, a 12–16 px text size setting, a card sidebar with Windows icons, a
-compact path bar, search behind a magnifier button, and Downloads grouped by date. A first run starts
-with all of these on.
+compact path bar that wraps, search behind a magnifier button, Downloads grouped by date, slow-click
+rename, "Clean up junk files" (with a right-click "add this extension" and a chip list in Settings), a
+Vietnamese translation, and signed automatic updates from this repo's Releases (from 1.0.0 on). A
+first run starts with all of these on.
 
 Download the installer or the portable exe from
 [Releases](https://github.com/Dinh-Ngoc-Quang-Huy/QHFileManager/releases), or build it with
