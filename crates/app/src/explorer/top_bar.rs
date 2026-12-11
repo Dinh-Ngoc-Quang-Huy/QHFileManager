@@ -679,7 +679,11 @@ impl Explorer {
             .flex_none()
             .items_center()
             .gap(theme::s_4())
-            .h(theme::h_ctx())
+            // "Compact path" wraps a long path onto more lines: the row grows with it.
+            .when(crate::prefs::compact_path(), |row| {
+                row.min_h(theme::h_ctx()).py(theme::scaled_px(3.))
+            })
+            .when(!crate::prefs::compact_path(), |row| row.h(theme::h_ctx()))
             .pl(theme::s_8())
             .pr(theme::s_12())
             .child(up)

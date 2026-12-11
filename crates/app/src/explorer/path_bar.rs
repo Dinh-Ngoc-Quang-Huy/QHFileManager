@@ -1002,6 +1002,11 @@ impl Explorer {
         if compact && crumbs.len() > 1 {
             return Some(0..crumbs.len() - 1);
         }
+        // "Compact path" shows every level: a path too long for one line goes on to the next
+        // (`render_path_bar`), never into "…".
+        if crate::prefs::compact_path() {
+            return None;
+        }
         // The slot is the bar's share of the pane row and what the rest left over, the same in
         // every folder (`Explorer::row_layout`, #528): the levels fold to fit it. Search results
         // shown here take the room of their tag too (#562).
@@ -1048,7 +1053,7 @@ impl Explorer {
             .relative()
             .flex_1()
             .min_w_0()
-            .h_full()
+            .when(!crate::prefs::compact_path(), gpui::Styled::h_full)
             .flex()
             .items_center()
             .child(capture)
@@ -1125,6 +1130,8 @@ impl Explorer {
         // the buttons around it. Its line is there in every state, clear at rest, so nothing
         // moves when it shows.
         let (fill, line) = path_field(self.path_bar.editing);
+        // "Compact path": the whole path, on as many lines as it takes; the bar grows to fit.
+        let wraps = crate::prefs::compact_path() && !compact && !self.path_bar.editing;
         let bar = div()
             .id("path-bar")
             .debug_selector(|| "path-bar".to_owned())
@@ -1132,7 +1139,10 @@ impl Explorer {
             .relative()
             .flex_1()
             .min_w_0()
-            .h(theme::h_ctl())
+            .when(wraps, |bar| {
+                bar.min_h(theme::h_ctl()).py(theme::scaled_px(2.))
+            })
+            .when(!wraps, |bar| bar.h(theme::h_ctl()))
             .flex()
             .items_center()
             .px(theme::s_4())
@@ -1189,6 +1199,10 @@ impl Explorer {
         let tail = current_dir
             .filter(|_| !compact && search_tag.is_none())
             .map(|dir| Self::tail_chevron(dir, tail_open, cx));
+        // Wrapping, the leading and trailing › go in the crumbs' row, so they flow with them
+        // rather than standing apart at the bar's ends.
+        let (lead_out, lead_in) = if wraps { (None, lead) } else { (lead, None) };
+        let (tail_out, tail_in) = if wraps { (None, tail) } else { (tail, None) };
         // Tabs in the title bar: the magnifier at the bar's end turns it into the search box.
         let magnifier =
             (self.display.search_in_path && !on_home).then(|| Self::path_search_magnifier(cx));
@@ -1210,10 +1224,19 @@ impl Explorer {
                     }),
                 )
             })
-            .children(lead)
-            .child(div().flex().items_center().min_w_0().children(crumbs))
+            .children(lead_out)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .min_w_0()
+                    .when(wraps, |row| row.flex_1().flex_wrap())
+                    .children(lead_in)
+                    .children(crumbs)
+                    .children(tail_in),
+            )
             .children(search_tag)
-            .children(tail)
+            .children(tail_out)
             // The blank end: a click edits the path. Tooltip only here, so it doesn't cover the
             // menus from segments and ›.
             .child(
@@ -1224,9 +1247,10 @@ impl Explorer {
                     // The bar's own press handling starts the edit; a screen reader's Enter
                     // comes here.
                     .a11y_on_click(edit_path(cx.entity().downgrade()))
-                    .flex_1()
+                    // Wrapping, the crumbs take the room and the blank keeps its least width.
+                    .when(wraps, |blank| blank.flex_none().h(theme::s_20()))
+                    .when(!wraps, |blank| blank.flex_1().h_full())
                     .min_w(if compact { theme::s_8() } else { path_blank_min() })
-                    .h_full()
                     .tooltip(|_, cx| {
                         cx.new(|_| crate::workspace::Tooltip(t!("path.edit_tip").into_owned().into()))
                             .into()
