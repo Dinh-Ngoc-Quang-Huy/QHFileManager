@@ -18,7 +18,7 @@ pub(crate) fn junk_query(exts: &str) -> Option<String> {
 }
 
 /// The extensions in the setting, as written there (no `.` or `*.`).
-fn junk_list(exts: &str) -> Vec<&str> {
+pub(crate) fn junk_list(exts: &str) -> Vec<&str> {
     exts.split([';', ',', ' '])
         .map(|e| e.trim().trim_start_matches('*').trim_start_matches('.'))
         .filter(|e| !e.is_empty())
@@ -68,6 +68,31 @@ pub(crate) fn toggle_junk(setting: &str, exts: &[String]) -> String {
         list
     };
     kept.join(";")
+}
+
+/// The setting with the extensions in `typed` (written as in the setting) added at the end, those
+/// it has already left out.
+pub(crate) fn add_junk(setting: &str, typed: &str) -> String {
+    let exts: Vec<String> = junk_list(typed)
+        .into_iter()
+        .map(str::to_lowercase)
+        .collect();
+    let mut list = junk_list(setting);
+    for e in &exts {
+        if !list.iter().any(|j| j.eq_ignore_ascii_case(e)) {
+            list.push(e);
+        }
+    }
+    list.join(";")
+}
+
+/// The setting without `ext`.
+pub(crate) fn remove_junk(setting: &str, ext: &str) -> String {
+    junk_list(setting)
+        .into_iter()
+        .filter(|j| !j.eq_ignore_ascii_case(ext))
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 /// "“.bak”", "“.bak”, “.tmp”": the extensions as the menu names them.
@@ -143,5 +168,16 @@ mod tests {
         // All in: both come out, whatever their case.
         assert!(super::all_junk(".BAK; tmp; log", &exts));
         assert_eq!(super::toggle_junk(".BAK; tmp; log", &exts), "tmp");
+    }
+
+    #[test]
+    fn the_settings_chips_add_and_remove_one_at_a_time() {
+        assert_eq!(
+            super::add_junk("bak;tmp", " .LOG, *.tmp ;old"),
+            "bak;tmp;log;old"
+        );
+        assert_eq!(super::add_junk("", "bak"), "bak");
+        assert_eq!(super::remove_junk("bak;TMP;log", "tmp"), "bak;log");
+        assert_eq!(super::remove_junk("bak", "bak"), "");
     }
 }

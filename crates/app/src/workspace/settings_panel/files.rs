@@ -346,18 +346,94 @@ pub(super) fn external_copy(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> An
 }
 
 /// The extensions "Clean up junk files" looks for (`explorer/junk.rs`).
+/// QHFileManager: one chip per extension, × takes it out; the box on the right adds more (Enter).
 pub(super) fn junk_exts(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
     let input = &p.panel.junk_input;
     let focused = input.focus_handle(cx).is_focused(p.window);
-    card(
+    let exts: Vec<String> = crate::explorer::junk::junk_list(&p.s.junk_exts)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let title_row = card(
         Icon::Trash,
         t!("settings.junk_exts"),
         Some(t!("settings.junk_exts_desc")),
         command_field((input, focused)),
-    )
+    );
+    let chips = exts
+        .into_iter()
+        .enumerate()
+        .map(|(ix, ext)| junk_chip(ix, ext));
+    let body = if p.s.junk_exts.trim().is_empty() {
+        div()
+            .text_size(theme::fs_12())
+            .text_color(theme::text_muted())
+            .child(t!("settings.junk_exts_empty").into_owned())
+            .into_any_element()
+    } else {
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(theme::s_8())
+            .children(chips)
+            .into_any_element()
+    };
+    div()
+        .flex()
+        .flex_col()
+        .child(title_row)
+        .child(
+            div()
+                .pl(theme::s_16() + super::rows::icon_col() + theme::s_16())
+                .pr(theme::s_16())
+                .pb(theme::s_16())
+                .child(body),
+        )
+        .into_any_element()
+}
+
+/// One junk extension: an outlined `× .bak` button that takes it out of the list.
+fn junk_chip(ix: usize, ext: String) -> AnyElement {
+    let label = format!(".{ext}");
+    let remove = t!("settings.junk_exts_remove", ext = label.as_str()).into_owned();
+    crate::components::Button::new(("junk-chip", ix), label)
+        .icon(Icon::Close)
+        .key_stop()
+        .tooltip(crate::workspace::tooltip(remove))
+        .on_click(move |_: &ClickEvent, _, cx| {
+            let ext = ext.clone();
+            set(cx, move |s| {
+                s.junk_exts = crate::explorer::junk::remove_junk(&s.junk_exts, &ext);
+            });
+        })
+        .into_any_element()
 }
 
 impl SettingsPanel {
+    /// The junk extensions' box: Enter adds what is typed (one or several, `;` or spaces between)
+    /// and empties the box for the next; Esc returns to the page.
+    pub(super) fn on_junk_input(
+        &mut self,
+        input: &Entity<TextInput>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            InputEvent::Confirm => {
+                let typed = input.read(cx).committed_text().trim().to_owned();
+                if !typed.is_empty() {
+                    set(cx, move |s| {
+                        s.junk_exts = crate::explorer::junk::add_junk(&s.junk_exts, &typed);
+                    });
+                }
+                input.update(cx, |input, cx| input.set_text(String::new(), cx));
+            }
+            InputEvent::Cancel => window.focus(&self.focus, cx),
+            InputEvent::Changed => {}
+        }
+    }
+
     /// An external program's command line: saved as typed (it is only read when a copy starts or
     /// Space is pressed); Enter and Esc return to the page.
     pub(super) fn on_command_input(
@@ -383,11 +459,10 @@ impl SettingsPanel {
     /// The command lines and the download route follow the settings changed elsewhere (a
     /// reset, its undo, an import), while they don't have the keyboard.
     pub(super) fn sync_text_boxes(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let (copy, junk, preview, switch, route) = {
+        let (copy, preview, switch, route) = {
             let s = &SettingsStore::global(cx).read(cx).settings;
             (
                 s.external_copy.clone(),
-                s.junk_exts.clone(),
                 s.external_preview.clone(),
                 s.external_preview_switch.clone(),
                 s.update_route.clone(),
@@ -395,7 +470,6 @@ impl SettingsPanel {
         };
         for (input, text) in [
             (self.copy_input.clone(), copy),
-            (self.junk_input.clone(), junk),
             (self.preview_input.clone(), preview),
             (self.switch_input.clone(), switch),
             (self.route_input.clone(), route),

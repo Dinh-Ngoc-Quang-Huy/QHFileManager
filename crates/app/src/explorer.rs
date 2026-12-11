@@ -46,7 +46,7 @@ mod folder_view;
 mod frame;
 pub(crate) mod groups;
 mod icons;
-mod junk;
+pub(crate) mod junk;
 mod late_files;
 mod layout;
 mod list_ime;

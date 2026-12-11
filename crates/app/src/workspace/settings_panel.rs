@@ -677,18 +677,9 @@ impl SettingsPanel {
             },
         ));
         let junk_input = cx.new(|cx| {
-            let mut input =
-                TextInput::new(crate::settings::DEFAULT_JUNK_EXTS.to_owned(), cx).key_stop();
-            input.set_text(settings.junk_exts.clone(), cx);
-            input
+            TextInput::new(t!("settings.junk_exts_add_hint").into_owned(), cx).key_stop()
         });
-        subscriptions.push(cx.subscribe_in(
-            &junk_input,
-            window,
-            |this, input, event, window, cx| {
-                this.on_command_input(input, event, |s| &mut s.junk_exts, window, cx);
-            },
-        ));
+        subscriptions.push(cx.subscribe_in(&junk_input, window, Self::on_junk_input));
         let preview_input = cx.new(|cx| {
             let mut input = TextInput::new(files::PREVIEW_PLACEHOLDER.to_owned(), cx).key_stop();
             input.set_text(settings.external_preview.clone(), cx);
