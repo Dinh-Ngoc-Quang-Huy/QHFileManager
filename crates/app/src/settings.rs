@@ -786,6 +786,8 @@ pub(crate) enum Language {
     Ru,
     Fr,
     Ko,
+    /// QHFileManager: Vietnamese.
+    Vi,
 }
 
 impl Language {
@@ -806,6 +808,7 @@ impl Language {
             Self::Ru => "ru".into(),
             Self::Fr => "fr".into(),
             Self::Ko => "ko".into(),
+            Self::Vi => "vi".into(),
         }
     }
 }

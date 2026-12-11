@@ -254,6 +254,10 @@ impl Explorer {
 
     /// The menu for the selected items (or the folder background), with its Windows menu and
     /// pinned commands' sources asked for.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Gathers what the menu shows, one step after another"
+    )]
     fn make_context_menu(
         &mut self,
         position: Point<Pixels>,
@@ -311,6 +315,7 @@ impl Explorer {
         if let Some(kept) = cloud {
             add_cloud_items(&mut entries, kept);
         }
+        add_junk_item(&mut entries, &targets, cx);
         // The order dragged to in Settings › Context menu (#263); the built-in one as built.
         if let Some(ranks) = order {
             entries =
@@ -1091,6 +1096,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::CopyRelativePath => Some("relative_path"),
             C::SearchInFolder => Some("search_folder"),
             C::CleanJunk => Some("clean_junk"),
+            C::ToggleJunkExt => Some("junk_ext"),
             C::RevealInExplorer => Some("reveal"),
             C::Properties => Some("properties"),
             C::SetBackground => Some("set_background"),
@@ -1200,6 +1206,39 @@ fn hide_entries(entries: Vec<MenuEntry>, hidden: &[String]) -> Vec<MenuEntry> {
         out.pop();
     }
     out
+}
+
+/// QHFileManager: "Add “.bak” to junk files" (or "Remove … from") on files, above Properties
+/// (or last), so the rows above keep their places.
+fn add_junk_item(entries: &mut Vec<MenuEntry>, targets: &[(PathBuf, bool)], cx: &mut gpui::App) {
+    let exts = crate::explorer::junk::file_exts(targets);
+    if exts.is_empty() {
+        return;
+    }
+    let setting = SettingsStore::global(cx)
+        .read(cx)
+        .settings
+        .junk_exts
+        .clone();
+    let names = crate::explorer::junk::ext_names(&exts);
+    let text = if crate::explorer::junk::all_junk(&setting, &exts) {
+        t!("menu.junk_ext_remove", ext = names)
+    } else {
+        t!("menu.junk_ext_add", ext = names)
+    };
+    let mut row = item(
+        lab_with("junk_ext", text, &names),
+        None,
+        MenuCommand::ToggleJunkExt,
+    );
+    if let MenuEntry::Item(row) = &mut row {
+        row.glyph = glyph_for(MenuCommand::ToggleJunkExt);
+    }
+    let at = entries
+        .iter()
+        .position(|e| matches!(e, MenuEntry::Item(i) if i.command == MenuCommand::Properties))
+        .unwrap_or(entries.len());
+    entries.insert(at, row);
 }
 
 /// Items for cloud folders: "Always keep on this device" (checked when all are, click again to

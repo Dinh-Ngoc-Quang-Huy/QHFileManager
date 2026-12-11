@@ -450,7 +450,8 @@ pub fn supports_mica() -> bool {
 /// UI language: `ARKE_LANG` wins, otherwise Windows' display language. Traditional Chinese locales
 /// (TW, HK, MO, Hant) map to zh-TW, other Chinese ones (CN, SG, Hans, plain zh) to zh-CN,
 /// Japanese, German, Spanish and Portuguese ones to ja, de, es and pt-BR, Russian, French and
-/// Korean ones to ru, fr and ko, everything else to English.
+/// Korean ones to ru, fr and ko, Vietnamese
+/// ones to vi, everything else to English.
 pub fn ui_locale() -> String {
     if let Ok(lang) = std::env::var("ARKE_LANG") {
         return lang;
@@ -576,6 +577,8 @@ fn locale_for(system: &str) -> &'static str {
         "fr"
     } else if is_language(&lower, "ko") {
         "ko"
+    } else if is_language(&lower, "vi") {
+        "vi"
     } else {
         "en"
     }

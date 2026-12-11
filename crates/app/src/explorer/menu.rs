@@ -157,6 +157,8 @@ pub(crate) enum MenuCommand {
     /// QHFileManager: the junk files in the folder (the item, or the one shown) and its
     /// subfolders, listed to delete (`junk.rs`).
     CleanJunk,
+    /// QHFileManager: the selected files' extensions into the junk ones, or out of them.
+    ToggleJunkExt,
     /// Undo the last file operation (Ctrl+Z).
     Undo,
     /// Redo the last undone file operation (Ctrl+Y).
@@ -313,7 +315,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::KeepOnDevice => Icon::Drive,
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,
         C::ToggleSearchNetwork | C::SearchInFolder => Icon::Search,
-        C::CleanJunk => Icon::Trash,
+        C::CleanJunk | C::ToggleJunkExt => Icon::Trash,
         C::FreeUpSpace => Icon::Cloud,
         C::AddToShelf => Icon::Shelf,
         C::ToggleSync => Icon::Link,

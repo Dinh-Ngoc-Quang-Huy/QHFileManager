@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use gpui::{Context, Window};
+use gpui::{App, Context, Window};
 
 use super::Explorer;
 use crate::settings::SettingsStore;
@@ -13,12 +13,69 @@ use crate::settings::SettingsStore;
 /// The search for `exts` (`;`, `,` or spaces between them, a leading `.` or `*.` allowed): files
 /// only, any of the extensions. None without one.
 pub(crate) fn junk_query(exts: &str) -> Option<String> {
-    let list: Vec<&str> = exts
-        .split([';', ',', ' '])
+    let list = junk_list(exts);
+    (!list.is_empty()).then(|| format!("file: ext:{}", list.join(";")))
+}
+
+/// The extensions in the setting, as written there (no `.` or `*.`).
+fn junk_list(exts: &str) -> Vec<&str> {
+    exts.split([';', ',', ' '])
         .map(|e| e.trim().trim_start_matches('*').trim_start_matches('.'))
         .filter(|e| !e.is_empty())
-        .collect();
-    (!list.is_empty()).then(|| format!("file: ext:{}", list.join(";")))
+        .collect()
+}
+
+/// The extensions of the files in `targets`, lowercase, each once; folders and files without one
+/// add none.
+pub(crate) fn file_exts(targets: &[(PathBuf, bool)]) -> Vec<String> {
+    let mut exts: Vec<String> = Vec::new();
+    for (path, is_dir) in targets {
+        if *is_dir {
+            continue;
+        }
+        if let Some(ext) = path.extension().map(|e| e.to_string_lossy().to_lowercase())
+            && !ext.is_empty()
+            && !exts.contains(&ext)
+        {
+            exts.push(ext);
+        }
+    }
+    exts
+}
+
+/// Whether every one of `exts` is a junk extension already.
+pub(crate) fn all_junk(setting: &str, exts: &[String]) -> bool {
+    let list = junk_list(setting);
+    exts.iter()
+        .all(|e| list.iter().any(|j| j.eq_ignore_ascii_case(e)))
+}
+
+/// The setting with `exts` taken out when all of them are in it, else with the missing ones
+/// added at the end.
+pub(crate) fn toggle_junk(setting: &str, exts: &[String]) -> String {
+    let list = junk_list(setting);
+    let kept: Vec<&str> = if all_junk(setting, exts) {
+        list.into_iter()
+            .filter(|j| !exts.iter().any(|e| j.eq_ignore_ascii_case(e)))
+            .collect()
+    } else {
+        let mut list = list;
+        for e in exts {
+            if !list.iter().any(|j| j.eq_ignore_ascii_case(e)) {
+                list.push(e);
+            }
+        }
+        list
+    };
+    kept.join(";")
+}
+
+/// "“.bak”", "“.bak”, “.tmp”": the extensions as the menu names them.
+pub(crate) fn ext_names(exts: &[String]) -> String {
+    exts.iter()
+        .map(|e| format!("“.{e}”"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 impl Explorer {
@@ -39,6 +96,18 @@ impl Explorer {
     }
 }
 
+/// Adds the extensions of the files in `targets` to the junk ones, or takes them out when they
+/// all are already.
+pub(crate) fn toggle_junk_exts(targets: &[(PathBuf, bool)], cx: &mut App) {
+    let exts = file_exts(targets);
+    if exts.is_empty() {
+        return;
+    }
+    SettingsStore::global(cx).update(cx, |store, cx| {
+        store.update(|s| s.junk_exts = toggle_junk(&s.junk_exts, &exts), cx);
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use arke_core::index_query::{Clock, Kind, Query};
@@ -53,5 +122,26 @@ mod tests {
         assert!(parsed.text.is_empty());
         assert_eq!(super::junk_query(" ; "), None);
         assert!(super::junk_query(crate::settings::DEFAULT_JUNK_EXTS).is_some());
+    }
+
+    #[test]
+    fn a_file_menu_adds_or_takes_out_its_extension() {
+        use std::path::PathBuf;
+        let targets = [
+            (PathBuf::from(r"C:\a\x.BAK"), false),
+            (PathBuf::from(r"C:\a\y.bak"), false),
+            (PathBuf::from(r"C:\a\z.log"), false),
+            (PathBuf::from(r"C:\a\noext"), false),
+            (PathBuf::from(r"C:\a\dir.d"), true),
+        ];
+        let exts = super::file_exts(&targets);
+        assert_eq!(exts, ["bak", "log"]);
+        assert_eq!(super::ext_names(&exts), "“.bak”, “.log”");
+        // Not all in: the missing one is added.
+        assert!(!super::all_junk("bak;tmp", &exts));
+        assert_eq!(super::toggle_junk("bak;tmp", &exts), "bak;tmp;log");
+        // All in: both come out, whatever their case.
+        assert!(super::all_junk(".BAK; tmp; log", &exts));
+        assert_eq!(super::toggle_junk(".BAK; tmp; log", &exts), "tmp");
     }
 }

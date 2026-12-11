@@ -9,7 +9,10 @@ use crate::shell::Access;
 
 /// Whether `locale` writes the key after the text, as `(C)`, not under a letter of it.
 fn writes_key_after(locale: &str) -> bool {
-    locale.starts_with("zh") || locale.starts_with("ja") || locale.starts_with("ko")
+    locale.starts_with("zh")
+        || locale.starts_with("ja")
+        || locale.starts_with("ko")
+        || locale.starts_with("vi")
 }
 
 /// The access key for `letter` in `label`: its first occurrence there, compared without case and

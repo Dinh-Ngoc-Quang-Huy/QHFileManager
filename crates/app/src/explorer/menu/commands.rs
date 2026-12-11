@@ -148,6 +148,7 @@ impl Explorer {
                     self.clean_junk(dir, window, cx);
                 }
             }
+            C::ToggleJunkExt => crate::explorer::junk::toggle_junk_exts(&targets, cx),
             C::Undo => self.undo_file_op(&crate::explorer::UndoFileOp, window, cx),
             C::Redo => self.redo_file_op(&crate::explorer::RedoFileOp, window, cx),
             C::Refresh => self.refresh(&Refresh, window, cx),
