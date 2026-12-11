@@ -264,6 +264,7 @@ impl Workspace {
                 synced: false,
                 comparing: false,
                 pair_toggles: false,
+                right: i == 1,
                 share: if i == 0 {
                     self.dual.ratio
                 } else {

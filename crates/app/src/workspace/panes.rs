@@ -128,6 +128,7 @@ impl Workspace {
                 synced: split && tab.synced && !tab.pinned,
                 comparing: split && tab.compare.is_some(),
                 pair_toggles: split && i == last,
+                right: split && i == 1,
                 share: match (split, i) {
                     (false, _) => 1.,
                     (true, 0) => tab.ratio,

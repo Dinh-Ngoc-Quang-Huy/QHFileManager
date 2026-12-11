@@ -717,6 +717,11 @@ impl Explorer {
                 None,
                 C::SetBackground,
             ));
+            entries.push(item(
+                lab("set_bg_right", t!("menu.set_background_right")),
+                None,
+                C::SetBackgroundRight,
+            ));
         }
         // Settings backup. Whether it's really an Arke backup is checked in the background on
         // import.
@@ -1100,6 +1105,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::RevealInExplorer => Some("reveal"),
             C::Properties => Some("properties"),
             C::SetBackground => Some("set_background"),
+            C::SetBackgroundRight => Some("set_background_right"),
             C::ImportSettings => Some("import_settings"),
             C::ViewDetails
             | C::ViewIcons
@@ -1144,6 +1150,7 @@ const fn local_only(command: &MenuCommand) -> bool {
             | C::ExtractToFolder
             | C::ExtractHere
             | C::SetBackground
+            | C::SetBackgroundRight
             | C::ImportSettings
             | C::RevealInExplorer
             | C::OpenInNewWindow

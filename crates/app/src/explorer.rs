@@ -714,6 +714,8 @@ pub(crate) struct PaneInfo {
     /// Dual pane: the sync and compare toggles go in this pane's context bar. They act on the
     /// pair, so a split tab draws them once (the rightmost pane), not once per side.
     pub(crate) pair_toggles: bool,
+    /// QHFileManager: dual or split view, this is the right pane (its own background image).
+    pub(crate) right: bool,
 }
 
 impl Default for PaneInfo {
@@ -729,6 +731,7 @@ impl Default for PaneInfo {
             synced: false,
             comparing: false,
             pair_toggles: false,
+            right: false,
         }
     }
 }

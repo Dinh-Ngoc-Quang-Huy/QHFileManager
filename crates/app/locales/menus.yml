@@ -199,6 +199,18 @@ menu.set_background:
   fr: "Définir comme arrière-plan d'QHFileManager"
   ko: "QHFileManager 배경으로 설정"
   vi: "Đặt làm hình nền QHFileManager"
+menu.set_background_right:
+  en: "Set as right pane background"
+  zh-TW: "設為右側窗格背景"
+  zh-CN: "设为右侧窗格背景"
+  de: "Als Hintergrund des rechten Bereichs festlegen"
+  es: "Establecer como fondo del panel derecho"
+  pt-BR: "Definir como plano de fundo do painel direito"
+  ja: "右ペインの背景に設定"
+  ru: "Сделать фоном правой панели"
+  fr: "Définir comme arrière-plan du volet droit"
+  ko: "오른쪽 창 배경으로 설정"
+  vi: "Đặt làm hình nền khung phải"
 menu.import_settings:
   en: Import as QHFileManager settings
   zh-TW: 匯入 QHFileManager 設定

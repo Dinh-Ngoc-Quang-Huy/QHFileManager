@@ -312,6 +312,13 @@ impl Explorer {
                     });
                 }
             }
+            C::SetBackgroundRight => {
+                if let Some((path, false)) = targets.first().cloned() {
+                    crate::settings::SettingsStore::global(cx).update(cx, |store, cx| {
+                        store.update(|s| s.background_image_right = Some(path), cx);
+                    });
+                }
+            }
             // Disabled rows like "Loading..."; never executed.
             C::DropCancel | C::MoreOptions | C::PinPending(_) => {}
             C::Shell(id) => {

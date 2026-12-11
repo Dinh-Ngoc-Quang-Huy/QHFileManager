@@ -254,6 +254,8 @@ pub(crate) struct SettingsPanel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Browse {
     BackgroundImage,
+    /// QHFileManager: the right pane's own background image.
+    BackgroundImageRight,
     OpenWithProgram,
     ImportSettings,
 }
@@ -261,7 +263,7 @@ pub(super) enum Browse {
 impl Browse {
     fn request(self, s: &Settings, downloads: Option<PathBuf>) -> crate::shell::PickRequest {
         let (title, filter_name, patterns, folder) = match self {
-            Self::BackgroundImage => (
+            Self::BackgroundImage | Self::BackgroundImageRight => (
                 t!("settings.background_pick_title"),
                 t!("settings.filter_images"),
                 "*.png;*.jpg;*.jpeg;*.jfif;*.gif;*.bmp;*.webp;*.tif;*.tiff",
@@ -505,6 +507,7 @@ impl Workspace {
     fn picked(&self, what: Browse, path: PathBuf, cx: &mut Context<Self>) {
         match what {
             Browse::BackgroundImage => set(cx, |s| s.background_image = Some(path)),
+            Browse::BackgroundImageRight => set(cx, |s| s.background_image_right = Some(path)),
             Browse::OpenWithProgram => set(cx, |s| {
                 if !s.open_with_extra.contains(&path) {
                     s.open_with_extra.push(path);

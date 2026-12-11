@@ -175,6 +175,8 @@ pub(crate) enum MenuCommand {
     MoveToPeer,
     /// Use this image as the Arke background.
     SetBackground,
+    /// QHFileManager: use this image as the right pane's background.
+    SetBackgroundRight,
     /// Import this `.json` as an Arke settings backup.
     ImportSettings,
     /// Path bar: copy the address as plain text, without quotes.
@@ -311,7 +313,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Properties => Icon::Info,
         C::OpenWith(_) | C::OpenWithType(_) | C::ChooseApp => Icon::OpenWith,
         C::ImportSettings => Icon::Settings,
-        C::SetBackground => Icon::Image,
+        C::SetBackground | C::SetBackgroundRight => Icon::Image,
         C::KeepOnDevice => Icon::Drive,
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,
         C::ToggleSearchNetwork | C::SearchInFolder => Icon::Search,

@@ -96,6 +96,33 @@ pub fn backdrop() -> Option<(std::path::PathBuf, f32)> {
     BACKDROP.read().clone()
 }
 
+/// QHFileManager: the image under the right pane of a dual or split view, when it differs from
+/// the left one's.
+static BACKDROP_RIGHT: parking_lot::RwLock<Option<std::path::PathBuf>> =
+    parking_lot::RwLock::new(None);
+
+/// The background for a pane: the right pane's own image if one is set, at the same opacity.
+pub fn backdrop_for(right: bool) -> Option<(std::path::PathBuf, f32)> {
+    let base = backdrop();
+    if right && let Some(path) = BACKDROP_RIGHT.read().clone() {
+        return Some((path, base.map_or(0.3, |(_, opacity)| opacity)));
+    }
+    base
+}
+
+/// Sets the right pane's own background image (`None`: the same as the left). Returns whether
+/// it changed.
+pub fn set_backdrop_right(image: Option<std::path::PathBuf>) -> bool {
+    let mut right = BACKDROP_RIGHT.write();
+    if *right == image {
+        return false;
+    }
+    *right = image;
+    drop(right);
+    LOOK.fetch_add(1, Ordering::Relaxed);
+    true
+}
+
 /// Sets the background image (`None` for none). Returns whether it changed.
 pub fn set_backdrop(image: Option<(std::path::PathBuf, f32)>) -> bool {
     let mut backdrop = BACKDROP.write();

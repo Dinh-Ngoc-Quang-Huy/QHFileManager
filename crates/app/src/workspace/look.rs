@@ -55,6 +55,7 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
             f32::from(look.background_opacity.clamp(5, 100)) / 100.,
         )
     }));
+    theme::set_backdrop_right(look.background_image_right.clone());
     // Material follows the setting; machines without Mica always get solid (Acrylic included).
     // AMOLED is pure black: no material showing the desktop through.
     theme::set_mica(look.material != crate::settings::Material::Solid && !amoled);

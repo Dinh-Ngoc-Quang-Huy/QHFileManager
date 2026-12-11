@@ -972,6 +972,9 @@ pub(crate) struct Settings {
     pub(crate) font: String,
     /// Image drawn under the file list.
     pub(crate) background_image: Option<PathBuf>,
+    /// QHFileManager: image under the right pane of a dual or split view; `None` uses
+    /// [`Self::background_image`] there too.
+    pub(crate) background_image_right: Option<PathBuf>,
     /// Background image opacity in percent.
     pub(crate) background_opacity: u8,
     /// Interface scale in percent (80..=150), on top of the Windows DPI scale.
@@ -1278,6 +1281,7 @@ impl Default for Settings {
             layout_tip_seen: false,
             font: String::new(),
             background_image: None,
+            background_image_right: None,
             background_opacity: 20,
             ui_scale: 100,
             sidebar_width: 0.,

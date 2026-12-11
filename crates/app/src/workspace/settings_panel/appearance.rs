@@ -664,6 +664,7 @@ fn background_body(
                         .child(t!("settings.background_hint").into_owned()),
                 ),
         );
+    let right = right_background_row(s, cx);
     let opacity = s.background_opacity.min(100);
     // Live preview: the file list paper with the image at this opacity under a few rows.
     let preview = {
@@ -772,7 +773,73 @@ fn background_body(
         .gap(theme::s_16())
         .child(chooser)
         .child(div().h(px(1.)).bg(theme::line()))
+        .child(right)
+        .child(div().h(px(1.)).bg(theme::line()))
         .child(strength)
+        .into_any_element()
+}
+
+/// QHFileManager: the right pane's own image in a dual or split view, with Browse and "Same as
+/// left" (clears it).
+fn right_background_row(s: &Settings, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let name = s
+        .background_image_right
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map_or_else(
+            || t!("settings.background_right_same").into_owned(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+    let thumb = s.background_image_right.clone().map(|path| {
+        div()
+            .w(crate::theme::scaled_px(48.))
+            .h(crate::theme::scaled_px(30.))
+            .flex_none()
+            .rounded(theme::r_4())
+            .overflow_hidden()
+            .border_1()
+            .border_color(theme::line_strong())
+            .child(
+                gpui::img(path)
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Cover),
+            )
+    });
+    div()
+        .flex()
+        .items_center()
+        .gap(theme::s_12())
+        .child(
+            div()
+                .flex_none()
+                .child(t!("settings.background_right").into_owned()),
+        )
+        .children(thumb)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::fs_12())
+                .text_color(theme::text_muted())
+                .child(name),
+        )
+        .child(text_button(
+            "background-right-browse",
+            t!("settings.browse"),
+            cx.listener(|_, _: &ClickEvent, _, cx| {
+                cx.emit(SettingsEvent::Browse(Browse::BackgroundImageRight));
+            }),
+        ))
+        .when(s.background_image_right.is_some(), |d| {
+            d.child(text_button(
+                "background-right-clear",
+                t!("settings.background_right_clear"),
+                |_, _, cx| set(cx, |st| st.background_image_right = None),
+            ))
+        })
         .into_any_element()
 }
 

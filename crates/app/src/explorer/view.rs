@@ -316,7 +316,7 @@ impl Render for Explorer {
                     .rounded(theme::r_paper())
                     .bg(theme::paper())
                     .shadow(theme::elev_2())
-                    .children(backdrop_layer())
+                    .children(backdrop_layer(self.pane.right))
                     // Split view: the active side's paper is faintly tinted too, under its rows,
                     // beside its accent edge (D779).
                     .children((self.pane.split && self.pane.active).then(active_tint))
@@ -631,8 +631,8 @@ impl Explorer {
 
 /// Background image covering the list paper, drawn underneath (gpui reads and decodes it in the
 /// background). None if unset.
-fn backdrop_layer() -> Option<impl IntoElement> {
-    let (path, opacity) = theme::backdrop()?;
+fn backdrop_layer(right: bool) -> Option<impl IntoElement> {
+    let (path, opacity) = theme::backdrop_for(right)?;
     Some(
         div()
             .absolute()
