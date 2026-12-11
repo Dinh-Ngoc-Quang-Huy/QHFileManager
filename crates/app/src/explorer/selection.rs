@@ -729,8 +729,9 @@ impl Explorer {
         let alt_props_opened = std::mem::take(&mut self.press.alt_props_opened);
         // Explorer's slow second click: the item was already the only selection, the list
         // already had focus (the click isn't the one bringing Arke or the list back), and the
-        // press is on the name.
-        if on_name
+        // press is on the name, or anywhere on its row in the Details view (QHFileManager: no
+        // need to hit the name itself; a drag from the row's blank draws a marquee instead).
+        if (on_name || self.view_mode == ViewMode::Details)
             && list_was_focused
             && event.click_count == 1
             && !event.first_mouse

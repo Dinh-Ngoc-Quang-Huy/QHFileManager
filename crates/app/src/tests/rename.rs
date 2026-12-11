@@ -260,7 +260,7 @@ fn renaming_several_items_numbers_them(cx: &mut TestAppContext) {
 }
 
 /// #89: a slow second click on the name of the only selected item renames it once the
-/// double-click time has passed, like Explorer. Not a double-click, a click beside the name, a
+/// double-click time has passed, like Explorer (in Details, anywhere on its row). Not a double-click, a
 /// key in between, or the click that selects.
 #[gpui::test]
 fn slow_second_click_on_the_name_renames(cx: &mut TestAppContext) {
@@ -324,10 +324,16 @@ fn slow_second_click_on_the_name_renames(cx: &mut TestAppContext) {
     wait(cx);
     assert_eq!(renaming(cx), None, "a key in between");
 
-    // Beside the name, in the same (selected) row.
+    // Beside the name, in the same (selected) row: in Details, the whole row renames.
     cx.simulate_click(gpui::point(a.x + px(420.), a.y), Modifiers::none());
     wait(cx);
-    assert_eq!(renaming(cx), None, "beside the name");
+    assert_eq!(
+        renaming(cx).as_deref(),
+        Some("a.txt"),
+        "beside the name, in the row"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
     assert_eq!(
         view.update(cx, |v, _| selected_names(v)),
         ["a.txt"],
