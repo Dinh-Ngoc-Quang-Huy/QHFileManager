@@ -139,6 +139,15 @@ impl Explorer {
                     self.search_in_folder(path, window, cx);
                 }
             }
+            C::CleanJunk => {
+                let dir = match targets.first() {
+                    Some((path, true)) => Some(path.clone()),
+                    _ => self.current_path().map(std::path::Path::to_path_buf),
+                };
+                if let Some(dir) = dir {
+                    self.clean_junk(dir, window, cx);
+                }
+            }
             C::Undo => self.undo_file_op(&crate::explorer::UndoFileOp, window, cx),
             C::Redo => self.redo_file_op(&crate::explorer::RedoFileOp, window, cx),
             C::Refresh => self.refresh(&Refresh, window, cx),

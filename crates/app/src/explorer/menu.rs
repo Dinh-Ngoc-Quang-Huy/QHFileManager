@@ -154,6 +154,9 @@ pub(crate) enum MenuCommand {
     NewFileIn,
     /// Folder item: a subfolder search rooted at it, like VS Code's "Find in Folder".
     SearchInFolder,
+    /// QHFileManager: the junk files in the folder (the item, or the one shown) and its
+    /// subfolders, listed to delete (`junk.rs`).
+    CleanJunk,
     /// Undo the last file operation (Ctrl+Z).
     Undo,
     /// Redo the last undone file operation (Ctrl+Y).
@@ -310,6 +313,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::KeepOnDevice => Icon::Drive,
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,
         C::ToggleSearchNetwork | C::SearchInFolder => Icon::Search,
+        C::CleanJunk => Icon::Trash,
         C::FreeUpSpace => Icon::Cloud,
         C::AddToShelf => Icon::Shelf,
         C::ToggleSync => Icon::Link,

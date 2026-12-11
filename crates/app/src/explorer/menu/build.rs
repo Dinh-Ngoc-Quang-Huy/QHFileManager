@@ -577,6 +577,12 @@ impl Explorer {
             entries.extend([
                 item(lab("refresh", t!("menu.refresh")), Some("F5"), C::Refresh),
                 MenuEntry::Separator,
+                item_if(
+                    !self.search.mode,
+                    lab("clean_junk", t!("menu.clean_junk")),
+                    None,
+                    C::CleanJunk,
+                ),
                 item(lab("copy_path", t!("menu.copy_path")), None, C::CopyPath),
                 item(
                     lab("open_explorer", t!("menu.open_in_explorer")),
@@ -642,6 +648,11 @@ impl Explorer {
                 lab("search_folder", t!("menu.search_in_folder")),
                 None,
                 C::SearchInFolder,
+            ));
+            entries.push(item(
+                lab("clean_junk", t!("menu.clean_junk")),
+                None,
+                C::CleanJunk,
             ));
             entries.push(MenuEntry::Separator);
             entries.push(item(pin_label(pinned), None, C::TogglePin));
@@ -1079,6 +1090,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::CopyPath => Some("copy_path"),
             C::CopyRelativePath => Some("relative_path"),
             C::SearchInFolder => Some("search_folder"),
+            C::CleanJunk => Some("clean_junk"),
             C::RevealInExplorer => Some("reveal"),
             C::Properties => Some("properties"),
             C::SetBackground => Some("set_background"),

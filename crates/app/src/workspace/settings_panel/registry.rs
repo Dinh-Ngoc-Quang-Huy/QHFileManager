@@ -1134,6 +1134,14 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["rename"])
     .holds(on_off!(warn_extension_change)),
+    Row::new(
+        (P::FileOps, G::Delete, 40),
+        "junk-exts",
+        "settings.junk_exts",
+        files::junk_exts,
+    )
+    .words(&["junk", "clean", "bak", "rác"])
+    .holds(plain!(junk_exts, |s| command_words(&s.junk_exts))),
     // Search.
     Row::new(
         (P::Search, G::SearchTop, 10),

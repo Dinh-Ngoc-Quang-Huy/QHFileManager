@@ -104,7 +104,7 @@ settings! {
         sidebar_split show_hidden show_extensions show_thumbnails network_thumbnails
         sort_descending default_icon_size remember_folder_views keep_running open_folders_in_arke
         win_e_opens_arke single_window swipe_nav fast_recycle fast_copy confirm_recycle
-        warn_extension_change queue_same_drive verify_copies external_copy double_click_up
+        warn_extension_change queue_same_drive verify_copies external_copy junk_exts double_click_up
         folder_sizes hide_dotfiles show_protected single_click point_to_select show_checkboxes
         status_chip group_rows details_tree full_dates show_modified show_created column_widths
         preview_width preview_split preview_info_hidden look_width look_height column_view_widths

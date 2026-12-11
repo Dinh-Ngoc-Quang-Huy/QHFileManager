@@ -345,6 +345,18 @@ pub(super) fn external_copy(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> An
     )
 }
 
+/// The extensions "Clean up junk files" looks for (`explorer/junk.rs`).
+pub(super) fn junk_exts(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let input = &p.panel.junk_input;
+    let focused = input.focus_handle(cx).is_focused(p.window);
+    card(
+        Icon::Trash,
+        t!("settings.junk_exts"),
+        Some(t!("settings.junk_exts_desc")),
+        command_field((input, focused)),
+    )
+}
+
 impl SettingsPanel {
     /// An external program's command line: saved as typed (it is only read when a copy starts or
     /// Space is pressed); Enter and Esc return to the page.
@@ -371,10 +383,11 @@ impl SettingsPanel {
     /// The command lines and the download route follow the settings changed elsewhere (a
     /// reset, its undo, an import), while they don't have the keyboard.
     pub(super) fn sync_text_boxes(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let (copy, preview, switch, route) = {
+        let (copy, junk, preview, switch, route) = {
             let s = &SettingsStore::global(cx).read(cx).settings;
             (
                 s.external_copy.clone(),
+                s.junk_exts.clone(),
                 s.external_preview.clone(),
                 s.external_preview_switch.clone(),
                 s.update_route.clone(),
@@ -382,6 +395,7 @@ impl SettingsPanel {
         };
         for (input, text) in [
             (self.copy_input.clone(), copy),
+            (self.junk_input.clone(), junk),
             (self.preview_input.clone(), preview),
             (self.switch_input.clone(), switch),
             (self.route_input.clone(), route),

@@ -360,6 +360,17 @@ menu.search_in_folder:
   ru: "Искать в этой папке"
   fr: "Rechercher dans ce dossier"
   ko: "이 폴더에서 검색"
+menu.clean_junk:
+  en: "Clean up junk files…"
+  zh-TW: "清理垃圾檔案…"
+  zh-CN: "清理垃圾文件…"
+  de: "Junk-Dateien bereinigen…"
+  es: "Limpiar archivos basura…"
+  pt-BR: "Limpar arquivos inúteis…"
+  ja: "不要なファイルを整理…"
+  ru: "Очистить мусорные файлы…"
+  fr: "Nettoyer les fichiers inutiles…"
+  ko: "불필요한 파일 정리…"
 menu.copy_relative_path:
   en: "Copy relative path"
   zh-TW: "複製相對路徑"

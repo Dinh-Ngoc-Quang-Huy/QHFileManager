@@ -1055,6 +1055,9 @@ pub(crate) struct Settings {
     /// (`external.rs`). Empty: off. Before 0.10 `use_teracopy` (see
     /// `legacy_tools::migrate`).
     pub(crate) external_copy: String,
+    /// "Clean up junk files": the extensions it looks for, `;` between them, as in the search
+    /// box's `ext:` (`explorer/junk.rs`).
+    pub(crate) junk_exts: String,
     /// Double click on empty list space goes up one level.
     pub(crate) double_click_up: bool,
     /// Compute folder sizes in the background (local disks only).
@@ -1302,6 +1305,7 @@ impl Default for Settings {
             queue_same_drive: true,
             verify_copies: false,
             external_copy: String::new(),
+            junk_exts: DEFAULT_JUNK_EXTS.to_owned(),
             double_click_up: false,
             folder_sizes: true,
             hide_dotfiles: false,
@@ -1931,6 +1935,10 @@ impl Settings {
         })
     }
 }
+
+/// The extensions "Clean up junk files" looks for until changed: AutoCAD's backups, lock and
+/// error files, autosaves, and temporary files.
+pub(crate) const DEFAULT_JUNK_EXTS: &str = "bak;dwl;dwl2;err;sv$;ac$;tmp";
 
 fn read_at_start(path: &Path) -> (Settings, bool) {
     if let Some(settings) = load(path) {
