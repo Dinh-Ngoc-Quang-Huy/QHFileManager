@@ -2009,7 +2009,7 @@ fn chevron_button(
 /// every crumb the same, smaller.
 fn crumb_font(is_last: bool) -> (Pixels, gpui::FontWeight) {
     if crate::prefs::compact_path() {
-        (theme::fs_15(), gpui::FontWeight::NORMAL)
+        (theme::fs_14(), gpui::FontWeight::NORMAL)
     } else if is_last {
         (theme::fs_15(), theme::FW_STRONG)
     } else {
@@ -2046,7 +2046,7 @@ fn chevron(
             .justify_center()
             .rounded(theme::r_4())
             .cursor_pointer()
-            .text_size(theme::fs_14())
+            .text_size(theme::fs_13())
             .text_color(theme::text_subtle())
             .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
             .child("\\");

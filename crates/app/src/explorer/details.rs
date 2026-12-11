@@ -612,7 +612,7 @@ impl Explorer {
             }
             Col::Size => {
                 let text = super::view::cells::size_text(entry, self.folder_size(&entry.name)).0;
-                text_w(&text, theme::fs_14())
+                text_w(&text, theme::fs_12())
             }
             Col::Type => text_w(&arke_core::format::type_label(entry), theme::fs_12()),
             Col::Extension => text_w(&shown_extension(entry), theme::fs_12()),
@@ -660,7 +660,7 @@ impl Explorer {
                     theme::fs_12(),
                 ),
                 Col::Size if !entry.is_dir_like() => {
-                    text_w(&arke_core::format::format_size(entry.size), theme::fs_14())
+                    text_w(&arke_core::format::format_size(entry.size), theme::fs_12())
                 }
                 _ => px(0.),
             });

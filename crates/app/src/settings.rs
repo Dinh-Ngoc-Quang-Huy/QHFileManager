@@ -1921,29 +1921,14 @@ fn load(path: &Path) -> Option<Settings> {
 /// used, as before, but the file is copied aside first ([`keep_unreadable`]), since the next change
 /// saves the defaults over it. This runs once per start, so a start makes at most one copy.
 impl Settings {
-    /// QHFileManager's look on a first run (no settings file yet): two panes, a pure black dark
-    /// theme, 12 px text, compact rows, colored Age badges, the card sidebar and a compact path,
-    /// with the pane bar's Paste, New folder, Preview and Split buttons taken off.
+    /// QHFileManager's settings on a first run (no settings file yet): Quang Huy's own, from
+    /// `settings/first_run.json` (an export, less its places, history and session), so a new
+    /// install starts set up as they use it. Defaults fill anything that file leaves out.
     pub(crate) fn first_run() -> Self {
-        Self {
-            dual_pane: true,
-            show_age: true,
-            age_colors: true,
-            windows_icons: true,
-            search_button: true,
-            commander_sidebar: true,
-            compact_path: true,
-            text_size: 12,
-            density: Density::Compact,
-            font: "Segoe UI".to_owned(),
-            theme: ThemeMode::Dark,
-            dark_shade: DarkShade::Amoled,
-            material: Material::Solid,
-            pane_bar_hidden: ["paste", "new_folder", "preview", "split"]
-                .map(str::to_owned)
-                .to_vec(),
-            ..Self::default()
-        }
+        decode(include_bytes!("settings/first_run.json")).unwrap_or_else(|err| {
+            log::warn!("built-in first-run settings unreadable, using defaults: {err}");
+            Self::default()
+        })
     }
 }
 
@@ -3750,6 +3735,11 @@ mod tests {
         let (settings, first_run) = read_at_start(&path);
         assert!(first_run, "no file: a first run");
         assert_eq!(settings, Settings::first_run());
+        // The built-in first-run file reads, with its look, and none of its owner's places.
+        let first = Settings::first_run();
+        assert!(first.dual_pane && first.compact_path && first.show_age && first.commander_sidebar);
+        assert_eq!(first.text_size, 13);
+        assert!(first.favorites.is_none() && first.recent.is_empty() && first.pinned.is_empty());
         std::fs::write(&path, br#"{"show_hidden": true, "material": "glass"}"#).unwrap();
         let (settings, first_run) = read_at_start(&path);
         assert!(settings.show_hidden && !first_run);
