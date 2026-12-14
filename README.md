@@ -39,7 +39,9 @@ không telemetry...) vẫn còn nguyên. Xem mô tả đầy đủ trong [README
 | **Tìm kiếm bằng kính lúp** | Ô tìm kiếm thu thành nút kính lúp (hoặc `Ctrl+F`), nhường chỗ cho tab. |
 | **Downloads theo ngày** | Thư mục Downloads luôn nhóm theo ngày tải (Hôm nay, Hôm qua, Tuần này...), dù sắp xếp theo cột nào. |
 | **Ẩn nút trên thanh khung** | Bỏ các nút Paste, New folder, Preview, Split để ô đường dẫn dài hơn (chuột phải lên nút → Hide). |
-| **Đường dẫn xuống dòng** | Đường dẫn dài tự xuống dòng để luôn thấy đủ, không bị cắt bớt. |
+| **Đường dẫn 2 hàng ổn định** | Đường dẫn dài tự xuống dòng để luôn thấy đủ; mặc định giữ sẵn 2 hàng (chỉ giãn thêm khi tới 3 hàng) để danh sách file không bị giật lên xuống khi chuyển thư mục hay sửa đường dẫn. |
+| **Đổi tên hàng loạt nâng cao** | Chọn nhiều file rồi bấm `Ctrl+M` (giao diện kiểu PowerToys PowerRename): hỗ trợ tìm/thay thế, Regex, đánh số thứ tự, chèn ngày giờ, đổi kiểu chữ, xem trước trực tiếp và bảng Hướng dẫn tiếng Việt kèm 11 ví dụ bấm thử ngay. |
+| **Xem dung lượng ổ đĩa (kiểu WizTree)** | Quét đa luồng nhanh ổ đĩa/thư mục, hiển thị cây thư mục kèm `%`, bảng phân loại theo định dạng lớn nhất, danh sách file lớn nhất, bản đồ Treemap vẽ từng file tô theo màu định dạng, rê chuột xem preview, bấm nhảy thẳng tới file và xoá nhanh vào Thùng rác. |
 | **Bấm chậm để đổi tên** | Bấm vào một hàng đã chọn (ở bất kỳ cột nào trong chế độ Details) lần nữa là đổi tên, như File Explorer. |
 | **Dọn file rác** | Chuột phải lên thư mục → **Dọn file rác…**: liệt kê các file `.bak`, `.log`, `.tmp`... trong thư mục và thư mục con để xoá một lần. |
 | **Thêm đuôi vào danh sách rác** | Chuột phải lên một file → **Thêm ".bak" vào file rác** (bấm lại để bỏ ra). |
@@ -133,8 +135,8 @@ tại repo này. Thư viện bên thứ ba và giấy phép của chúng: xem [R
 GPU-rendered file explorer for Windows by Koimsurai. It keeps everything Arke does and adds a
 OneCommander-like look: two panes with their own tabs in the title bar, a colored Age column, a
 pure black "Dark AMOLED" style, a 12–16 px text size setting, a card sidebar with Windows icons, a
-compact path bar that wraps, search behind a magnifier button, Downloads grouped by date, slow-click
-rename, "Clean up junk files" (with a right-click "add this extension" and a chip list in Settings), a
+compact path bar that keeps two lines by default (wrapping further from line 3 on without shifting the file list), search behind a magnifier button, Downloads grouped by date, slow-click
+rename, PowerRename-style batch rename (`Ctrl+M`) with 11 interactive Vietnamese examples, a WizTree-style disk usage analyzer (folder tree, largest extensions, biggest files, extension-colored file treemap with hover preview and quick delete), "Clean up junk files" (with a right-click "add this extension" and a chip list in Settings), a
 Vietnamese translation, and signed automatic updates from this repo's Releases (from 1.0.0 on). A
 first run starts with all of these on.
 

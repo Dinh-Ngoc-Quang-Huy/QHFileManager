@@ -209,7 +209,8 @@ impl Workspace {
         if self.dialogs.usage.is_some() {
             return;
         }
-        let dialog = cx.new(|cx| UsageDialog::new(dir, window, cx));
+        let shell = Arc::clone(&self.services.shell);
+        let dialog = cx.new(|cx| UsageDialog::new(dir, shell, window, cx));
         let events = cx.subscribe_in(&dialog, window, Self::on_usage);
         self.dialogs.usage = Some((dialog, view.clone(), events));
         cx.notify();
@@ -253,9 +254,22 @@ impl Workspace {
             return;
         };
         self.focus_active(window, cx);
-        if let UsageEvent::Open(dir) = event {
-            let dir = dir.clone();
-            view.update(cx, |v, cx| v.navigate(dir, arke_core::NavKind::New, cx));
+        match event {
+            UsageEvent::Open(dir) => {
+                let dir = dir.clone();
+                view.update(cx, |v, cx| v.navigate(dir, arke_core::NavKind::New, cx));
+            }
+            UsageEvent::Reveal(path) => {
+                if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
+                    let dir = dir.to_path_buf();
+                    let name: Arc<str> = name.to_string_lossy().into();
+                    view.update(cx, |v, cx| {
+                        v.navigate(dir.clone(), arke_core::NavKind::New, cx);
+                        v.select_in_folder(&dir, vec![name], cx);
+                    });
+                }
+            }
+            UsageEvent::Delete(_) | UsageEvent::Closed => {}
         }
         Leaving::start(self, dialog, |this| &mut this.dialogs.usage_closing, cx);
         cx.notify();

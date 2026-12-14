@@ -64,6 +64,24 @@ fn chevron_w() -> Pixels {
     }
 }
 
+/// One wrapped line of crumbs in "Compact path" mode: at least a chevron's height, or the crumb's
+/// text line plus its vertical padding.
+fn compact_line_h() -> Pixels {
+    theme::s_20().max((theme::fs_14() * 1.4).ceil() + theme::s_4())
+}
+
+/// Minimum height of the path bar in "Compact path" mode: always two lines tall, so moving
+/// between one-line and two-line paths (or editing the path) doesn't shift the file list; three
+/// or more lines still grow it.
+fn compact_bar_min_h() -> Pixels {
+    compact_line_h() * 2. + theme::scaled_px(4.) + px(2.)
+}
+
+/// Minimum height of the pane row in "Compact path" mode (the two-line bar plus its padding).
+pub(super) fn compact_row_min_h() -> Pixels {
+    theme::h_ctx().max(compact_bar_min_h() + theme::scaled_px(6.))
+}
+
 /// Splits crumbs of `widths` (each with its leading ›) into lines no wider than `avail`: how many
 /// crumbs go on each line, each line filled before the next starts and holding at least one.
 fn wrap_crumbs(widths: &[Pixels], avail: Pixels) -> Vec<usize> {
@@ -1166,8 +1184,11 @@ impl Explorer {
         // the buttons around it. Its line is there in every state, clear at rest, so nothing
         // moves when it shows.
         let (fill, line) = path_field(self.path_bar.editing);
-        // "Compact path": the whole path, on as many lines as it takes; the bar grows to fit.
-        let wraps = crate::prefs::compact_path() && !compact && !self.path_bar.editing;
+        // "Compact path": the whole path, on as many lines as it takes; the bar stays at least
+        // two lines tall (even for one-line paths or while editing) so the file list below
+        // doesn't shift, and grows only from the third line on.
+        let compact_mode = crate::prefs::compact_path();
+        let wraps = compact_mode && !compact && !self.path_bar.editing;
         let bar = div()
             .id("path-bar")
             .debug_selector(|| "path-bar".to_owned())
@@ -1175,10 +1196,10 @@ impl Explorer {
             .relative()
             .flex_1()
             .min_w_0()
-            .when(wraps, |bar| {
-                bar.min_h(theme::h_ctl()).py(theme::scaled_px(2.))
+            .when(compact_mode, |bar| {
+                bar.min_h(compact_bar_min_h()).py(theme::scaled_px(2.))
             })
-            .when(!wraps, |bar| bar.h(theme::h_ctl()))
+            .when(!compact_mode, |bar| bar.h(theme::h_ctl()))
             .flex()
             .items_center()
             .px(theme::s_4())
@@ -1280,10 +1301,13 @@ impl Explorer {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
+                    .min_h(compact_line_h() * 2.)
+                    .justify_start()
                     .children(lines.into_iter().enumerate().map(|(n, take)| {
                         div()
                             .flex()
                             .items_center()
+                            .h(compact_line_h())
                             .min_w_0()
                             .children(lead_in.take())
                             .children(crumbs.by_ref().take(take))

@@ -66,6 +66,8 @@ pub(crate) struct BatchRenameDialog {
     /// Show only the items whose name changes.
     only_renamed: bool,
     help: bool,
+    /// What the Help panel last copied.
+    copied: Option<&'static str>,
     leaving: bool,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -125,6 +127,7 @@ impl BatchRenameDialog {
             error: None,
             only_renamed: false,
             help: false,
+            copied: None,
             leaving: false,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -533,77 +536,360 @@ fn problem_text(problem: Problem) -> String {
     .into_owned()
 }
 
-/// The Help panel: what can be typed in the boxes, as PowerRename's cheat sheet. QHFileManager:
-/// always in Vietnamese, whatever the app's language.
-fn help_panel() -> AnyElement {
-    let entries: [(&str, std::borrow::Cow<'static, str>); 16] = [
-        ("1 · 2 · 3", t!("batch_rename.help_how", locale = "vi")),
-        (".*", t!("batch_rename.help_regex_all", locale = "vi")),
-        ("^   $", t!("batch_rename.help_regex_ends", locale = "vi")),
-        (
-            "(\\d+)  →  $1",
-            t!("batch_rename.help_regex_group", locale = "vi"),
-        ),
-        (
-            "\\d  \\w  \\s",
-            t!("batch_rename.help_regex_classes", locale = "vi"),
-        ),
-        ("${}", t!("batch_rename.help_counter", locale = "vi")),
-        ("${start=10}", t!("batch_rename.help_start", locale = "vi")),
-        (
-            "${increment=5}",
-            t!("batch_rename.help_increment", locale = "vi"),
-        ),
-        (
-            "${padding=3}",
-            t!("batch_rename.help_padding", locale = "vi"),
-        ),
-        ("$YYYY  $YY", t!("batch_rename.help_year", locale = "vi")),
-        ("$MM  $M", t!("batch_rename.help_month", locale = "vi")),
-        ("$DD  $D", t!("batch_rename.help_day", locale = "vi")),
-        ("$hh  $mm  $ss", t!("batch_rename.help_time", locale = "vi")),
-        (
-            "${rstringalnum=6}",
-            t!("batch_rename.help_random", locale = "vi"),
-        ),
-        (
-            "${rstringdigit=4}",
-            t!("batch_rename.help_random_digits", locale = "vi"),
-        ),
-        ("Ctrl+Z", t!("batch_rename.help_undo", locale = "vi")),
-    ];
+/// One worked example of the Help panel: what to type and what it does.
+struct Example {
+    title: &'static str,
+    search: &'static str,
+    replace: &'static str,
+    regex: bool,
+    enumerate: bool,
+    scope: Scope,
+    case: Case,
+    before: &'static str,
+    after: &'static str,
+}
+
+const fn example(title: &'static str, search: &'static str, replace: &'static str) -> Example {
+    Example {
+        title,
+        search,
+        replace,
+        regex: false,
+        enumerate: false,
+        scope: Scope::Name,
+        case: Case::Keep,
+        before: "",
+        after: "",
+    }
+}
+
+const fn regex(title: &'static str, search: &'static str, replace: &'static str) -> Example {
+    Example {
+        regex: true,
+        ..example(title, search, replace)
+    }
+}
+
+const fn shows(mut ex: Example, before: &'static str, after: &'static str) -> Example {
+    ex.before = before;
+    ex.after = after;
+    ex
+}
+
+const EXAMPLES: [Example; 11] = [
+    shows(
+        example("batch_rename.ex_replace", "IMG", "Anh"),
+        "IMG_001.jpg",
+        "Anh_001.jpg",
+    ),
+    shows(
+        example("batch_rename.ex_remove", " - Copy", ""),
+        "hoso - Copy.xlsx",
+        "hoso.xlsx",
+    ),
+    shows(
+        regex("batch_rename.ex_prefix", "^", "DuAn_"),
+        "banve.dwg",
+        "DuAn_banve.dwg",
+    ),
+    shows(
+        regex("batch_rename.ex_suffix", "$", "_v2"),
+        "banve.dwg",
+        "banve_v2.dwg",
+    ),
+    shows(
+        Example {
+            enumerate: true,
+            ..regex("batch_rename.ex_number", ".*", "BanVe_${start=1,padding=2}")
+        },
+        "a.dwg, b.dwg, c.dwg",
+        "BanVe_01.dwg, BanVe_02.dwg, BanVe_03.dwg",
+    ),
+    shows(
+        Example {
+            enumerate: true,
+            ..regex("batch_rename.ex_number_front", "^", "${start=1,padding=3}_")
+        },
+        "matbang.dwg, matdung.dwg",
+        "001_matbang.dwg, 002_matdung.dwg",
+    ),
+    shows(
+        regex("batch_rename.ex_date", "^", "$YYYY-$MM-$DD_"),
+        "baocao.pdf",
+        "2026-12-14_baocao.pdf",
+    ),
+    shows(
+        regex("batch_rename.ex_swap", r"(\w+)_(\d+)", "$2-$1"),
+        "plan_12.dwg",
+        "12-plan.dwg",
+    ),
+    shows(
+        regex("batch_rename.ex_strip_digits", r"^\d+[_ -]*", ""),
+        "01_mat bang.dwg",
+        "mat bang.dwg",
+    ),
+    shows(
+        Example {
+            scope: Scope::Ext,
+            ..example("batch_rename.ex_ext", "jpeg", "jpg")
+        },
+        "anh.jpeg",
+        "anh.jpg",
+    ),
+    shows(
+        Example {
+            case: Case::EachWord,
+            ..example("batch_rename.ex_case", "", "")
+        },
+        "mat bang tang 1.dwg",
+        "Mat Bang Tang 1.dwg",
+    ),
+];
+
+/// The symbols of the Help panel, each a chip that copies itself, and what they do.
+const SYMBOLS: [(&[&str], &str); 15] = [
+    (&[".*"], "batch_rename.help_regex_all"),
+    (&["^", "$"], "batch_rename.help_regex_ends"),
+    (&[r"(\d+)", "$1"], "batch_rename.help_regex_group"),
+    (
+        &[r"\d", r"\w", r"\s", r"\d+"],
+        "batch_rename.help_regex_classes",
+    ),
+    (&["${}"], "batch_rename.help_counter"),
+    (&["${start=10}"], "batch_rename.help_start"),
+    (&["${increment=5}"], "batch_rename.help_increment"),
+    (
+        &["${padding=3}", "${start=1,increment=1,padding=3}"],
+        "batch_rename.help_padding",
+    ),
+    (&["$YYYY", "$YY"], "batch_rename.help_year"),
+    (&["$MM", "$M"], "batch_rename.help_month"),
+    (&["$DD", "$D"], "batch_rename.help_day"),
+    (&["$hh", "$mm", "$ss"], "batch_rename.help_time"),
+    (&["${rstringalnum=6}"], "batch_rename.help_random"),
+    (
+        &["${rstringdigit=4}", "${rstringalpha=4}"],
+        "batch_rename.help_random_digits",
+    ),
+    (&["Ctrl+Z"], "batch_rename.help_undo"),
+];
+
+/// Vietnamese, whatever the app's language: the Help panel's text.
+fn vi(key: &str) -> String {
+    t!(key, locale = "vi").into_owned()
+}
+
+/// A paragraph that wraps.
+fn para(text: String) -> gpui::Div {
     div()
-        .id("batch-rename-help")
-        .h(px(250.))
-        .overflow_y_scroll()
-        .rounded(theme::r_8())
-        .border_1()
-        .border_color(theme::line())
-        .bg(theme::wash())
-        .p(theme::s_12())
-        .flex()
-        .flex_col()
-        .gap(theme::s_6())
-        .text_size(theme::fs_12())
-        .children(entries.into_iter().map(|(code, text)| {
+        .flex_1()
+        .min_w_0()
+        .whitespace_normal()
+        .text_color(theme::text_muted())
+        .child(text)
+}
+
+fn heading(text: String) -> gpui::Div {
+    div()
+        .pt(theme::s_6())
+        .font_weight(theme::FW_STRONG)
+        .text_color(theme::text())
+        .child(text)
+}
+
+impl BatchRenameDialog {
+    /// A symbol or a value: a click puts it on the clipboard.
+    fn copy_chip(
+        id: (&'static str, usize),
+        code: &'static str,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(id)
+            .px(theme::s_6())
+            .rounded(theme::r_4())
+            .border_1()
+            .border_color(theme::line())
+            .bg(theme::surface())
+            .text_color(theme::signal())
+            .cursor_pointer()
+            .hover(|s| s.border_color(theme::signal()))
+            .child(code)
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(code.to_owned()));
+                this.copied = Some(code);
+                cx.notify();
+            }))
+    }
+
+    /// Puts an example's settings in the dialog and goes back to the list.
+    fn use_example(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let Some(ex) = EXAMPLES.get(ix) else {
+            return;
+        };
+        self.search
+            .update(cx, |input, cx| input.set_text(ex.search, cx));
+        self.replace
+            .update(cx, |input, cx| input.set_text(ex.replace, cx));
+        self.rules.regex = ex.regex;
+        self.rules.enumerate = ex.enumerate;
+        self.rules.match_all = true;
+        self.rules.scope = ex.scope;
+        self.rules.case = ex.case;
+        self.help = false;
+        self.update_rows(cx);
+    }
+
+    /// The Help panel, as PowerRename's cheat sheet: the symbols (a click copies one), then
+    /// examples to try. QHFileManager: always in Vietnamese, whatever the app's language.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "The symbols, then the examples, top to bottom"
+    )]
+    fn help_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut chip_ix = 0;
+        let symbols: Vec<AnyElement> = SYMBOLS
+            .iter()
+            .map(|(codes, key)| {
+                let chips: Vec<_> = codes
+                    .iter()
+                    .map(|code| {
+                        chip_ix += 1;
+                        Self::copy_chip(("batch-rename-help-chip", chip_ix), code, cx)
+                    })
+                    .collect();
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(theme::s_12())
+                    .child(
+                        div()
+                            .w(px(200.))
+                            .flex_none()
+                            .flex()
+                            .flex_wrap()
+                            .gap(theme::s_4())
+                            .children(chips),
+                    )
+                    .child(para(vi(key)))
+                    .into_any_element()
+            })
+            .collect();
+        let examples: Vec<AnyElement> = EXAMPLES
+            .iter()
+            .enumerate()
+            .map(|(ix, ex)| {
+                let mut how = vec![];
+                if !ex.search.is_empty() || !ex.replace.is_empty() {
+                    how.push(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(theme::s_6())
+                            .child(vi("batch_rename.find"))
+                            .child(Self::copy_chip(("batch-rename-ex-find", ix), ex.search, cx))
+                            .child(vi("batch_rename.replace"))
+                            .child(if ex.replace.is_empty() {
+                                div()
+                                    .id(("batch-rename-ex-empty", ix))
+                                    .text_color(theme::text_subtle())
+                                    .child(vi("batch_rename.help_empty"))
+                            } else {
+                                Self::copy_chip(("batch-rename-ex-replace", ix), ex.replace, cx)
+                            })
+                            .into_any_element(),
+                    );
+                }
+                let mut options = Vec::new();
+                if ex.regex {
+                    options.push(vi("batch_rename.regex"));
+                }
+                if ex.enumerate {
+                    options.push(vi("batch_rename.enumerate"));
+                }
+                if ex.scope == Scope::Ext {
+                    options.push(format!(
+                        "{}: {}",
+                        vi("batch_rename.apply_to"),
+                        vi("batch_rename.scope_ext")
+                    ));
+                }
+                if ex.case == Case::EachWord {
+                    options.push(format!(
+                        "{}: {}",
+                        vi("batch_rename.case"),
+                        vi("batch_rename.case_each")
+                    ));
+                }
+                if !options.is_empty() {
+                    how.push(para(format!("✔ {}", options.join("  ·  "))).into_any_element());
+                }
+                div()
+                    .p(theme::s_8())
+                    .rounded(theme::r_8())
+                    .border_1()
+                    .border_color(theme::line())
+                    .bg(theme::surface())
+                    .flex()
+                    .flex_col()
+                    .gap(theme::s_4())
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(theme::s_8())
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .whitespace_normal()
+                                    .font_weight(theme::FW_STRONG)
+                                    .child(format!("{}. {}", ix + 1, vi(ex.title))),
+                            )
+                            .child(
+                                crate::components::Button::new(
+                                    ("batch-rename-ex-use", ix),
+                                    vi("batch_rename.help_try"),
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _: &ClickEvent, _, cx| this.use_example(ix, cx),
+                                )),
+                            ),
+                    )
+                    .children(how)
+                    .child(
+                        para(format!("{}  →  {}", ex.before, ex.after)).text_color(theme::text()),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        let copied = self.copied.map(|code| {
             div()
-                .flex()
-                .gap(theme::s_12())
-                .child(
-                    div()
-                        .w(px(140.))
-                        .flex_none()
-                        .text_color(theme::signal())
-                        .child(code),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .text_color(theme::text_muted())
-                        .child(text.into_owned()),
-                )
-        }))
-        .into_any_element()
+                .text_color(theme::signal())
+                .child(t!("batch_rename.help_copied", text = code, locale = "vi").into_owned())
+        });
+        div()
+            .id("batch-rename-help")
+            .h(px(300.))
+            .overflow_y_scroll()
+            .rounded(theme::r_8())
+            .border_1()
+            .border_color(theme::line())
+            .bg(theme::wash())
+            .p(theme::s_12())
+            .flex()
+            .flex_col()
+            .gap(theme::s_6())
+            .text_size(theme::fs_12())
+            .child(para(vi("batch_rename.help_how")))
+            .child(heading(vi("batch_rename.help_symbols")))
+            .children(copied)
+            .children(symbols)
+            .child(heading(vi("batch_rename.help_examples")))
+            .children(examples)
+            .into_any_element()
+    }
 }
 
 impl Render for BatchRenameDialog {
@@ -657,7 +943,7 @@ impl Render for BatchRenameDialog {
                 })),
             );
         let body = if self.help {
-            help_panel()
+            self.help_panel(cx)
         } else {
             self.render_list(cx)
         };
@@ -684,5 +970,41 @@ impl Render for BatchRenameDialog {
                 .disabled(!ready)
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.submit(cx))),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    /// Every example of the Help panel does what it says.
+    #[test]
+    fn the_help_examples_are_right() {
+        for ex in &EXAMPLES {
+            let items: Vec<Item> = ex
+                .before
+                .split(", ")
+                .map(|name| Item {
+                    path: PathBuf::from(format!(r"C:\d\{name}")),
+                    is_dir: false,
+                    depth: 0,
+                    created: Some([2026, 12, 14, 9, 0, 0]),
+                })
+                .collect();
+            let rules = Rules {
+                search: ex.search.into(),
+                replace: ex.replace.into(),
+                regex: ex.regex,
+                match_all: true,
+                enumerate: ex.enumerate,
+                scope: ex.scope,
+                case: ex.case,
+                ..Rules::default()
+            };
+            let rows = plan(&items, &rules, &HashSet::new(), &|_: &Path| false).unwrap();
+            let after: Vec<&str> = rows.iter().map(|r| r.new.as_str()).collect();
+            assert_eq!(after.join(", "), ex.after, "{}", ex.title);
+        }
     }
 }

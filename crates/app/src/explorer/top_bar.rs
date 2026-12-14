@@ -679,9 +679,12 @@ impl Explorer {
             .flex_none()
             .items_center()
             .gap(theme::s_4())
-            // "Compact path" wraps a long path onto more lines: the row grows with it.
+            // "Compact path" wraps a long path onto more lines: reserve two lines by default so
+            // switching between 1-line and 2-line paths (or editing/searching) never shifts the
+            // list below, and grow only from the third line on.
             .when(crate::prefs::compact_path(), |row| {
-                row.min_h(theme::h_ctx()).py(theme::scaled_px(3.))
+                row.min_h(super::path_bar::compact_row_min_h())
+                    .py(theme::scaled_px(3.))
             })
             .when(!crate::prefs::compact_path(), |row| row.h(theme::h_ctx()))
             .pl(theme::s_8())
@@ -742,7 +745,11 @@ impl Explorer {
             .flex_none()
             .items_center()
             .gap(theme::s_4())
-            .h(theme::h_ctx())
+            .when(crate::prefs::compact_path(), |row| {
+                row.min_h(super::path_bar::compact_row_min_h())
+                    .py(theme::scaled_px(3.))
+            })
+            .when(!crate::prefs::compact_path(), |row| row.h(theme::h_ctx()))
             .pl(theme::s_8())
             .pr(theme::s_12())
             .child(up)
