@@ -166,7 +166,9 @@ impl Workspace {
             return;
         }
         let items = items.into_iter().zip(dirs).collect();
-        let dialog = cx.new(|cx| BatchRenameDialog::new(items, window, cx));
+        let shell = Arc::clone(&self.services.shell);
+        let local: crate::batch_rename_dialog::LocalTime = Arc::new(move |t| shell.local_parts(t));
+        let dialog = cx.new(|cx| BatchRenameDialog::new(items, local, window, cx));
         let events = cx.subscribe_in(&dialog, window, Self::on_batch_rename);
         self.dialogs.batch_rename = Some((dialog, view.clone(), events));
         cx.notify();
@@ -220,6 +222,33 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let UsageEvent::Delete(paths) = event {
+            // Straight to the Recycle Bin, Ctrl+Z bringing it back, while the chart stays open.
+            // Where the pane would ask first (no Recycle Bin there, or the setting to confirm),
+            // the chart closes so the question can be seen.
+            let Some((_, view, _)) = &self.dialogs.usage else {
+                return;
+            };
+            let view = view.clone();
+            let shell = Arc::clone(&self.services.shell);
+            let asks = crate::settings::SettingsStore::global(cx)
+                .read(cx)
+                .settings
+                .confirm_recycle
+                || paths.iter().any(|p| !shell.has_recycle_bin(p));
+            let paths = paths.clone();
+            if !asks {
+                view.update(cx, |v, cx| v.delete_dropped(paths, true, window, cx));
+                return;
+            }
+            if let Some((dialog, _, _)) = self.dialogs.usage.take() {
+                self.focus_active(window, cx);
+                Leaving::start(self, dialog, |this| &mut this.dialogs.usage_closing, cx);
+            }
+            view.update(cx, |v, cx| v.delete_dropped(paths, true, window, cx));
+            cx.notify();
+            return;
+        }
         let Some((dialog, view, _)) = self.dialogs.usage.take() else {
             return;
         };

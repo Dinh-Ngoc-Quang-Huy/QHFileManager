@@ -39,6 +39,8 @@ minisign-verify.workspace = true
 raw-window-handle = "0.6"
 image.workspace = true
 parking_lot.workspace = true
+# QHFileManager: batch rename's regular expressions (already built for gpui).
+regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 percent-encoding.workspace = true
 thiserror.workspace = true
 # The interface texts (`texts.rs`): unpacked, and looked up as rust-i18n does, which brings it
