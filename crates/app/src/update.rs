@@ -548,9 +548,37 @@ pub(crate) fn download_to(
     Ok(target)
 }
 
+/// Backs up `settings.json` (and companion layout/workspace JSON files) in `%APPDATA%\Arke`
+/// before an update runs, so user preferences can always be restored if a newer build ever
+/// resets the UI. Failures are logged and never block the update.
+pub(crate) fn backup_settings_before_update() {
+    let Some(settings_path) = crate::settings::default_path() else {
+        return;
+    };
+    let Some(dir) = settings_path.parent() else {
+        return;
+    };
+    let ver = build_info::VERSION;
+    for stem in ["settings", "workspaces", "folder_views"] {
+        let src = dir.join(format!("{stem}.json"));
+        if !src.is_file() {
+            continue;
+        }
+        let versioned = dir.join(format!("{stem}.backup-{ver}.json"));
+        if let Err(err) = std::fs::copy(&src, &versioned) {
+            log::warn!("update: backing up {} failed: {err}", src.display());
+        }
+        if stem == "settings" {
+            let latest = dir.join("settings.backup-latest.json");
+            let _ = std::fs::copy(&src, &latest);
+        }
+    }
+}
+
 /// Replace the running exe (background thread): `arke.exe` -> `arke.exe.old`, the new one becomes
 /// `arke.exe`. Returns the new exe's path.
 pub(crate) fn install(new_exe: &Path) -> Result<PathBuf, UpdateError> {
+    backup_settings_before_update();
     // The installer replaces the exe itself when it runs (`restart`).
     if is_setup(new_exe) {
         return Ok(new_exe.to_path_buf());
@@ -933,6 +961,7 @@ pub(crate) fn restart(exe: &Path, cx: &mut App) {
 }
 
 fn restart_into(exe: &Path, cx: &mut App) {
+    backup_settings_before_update();
     if is_setup(exe) {
         run_setup(exe, cx);
         return;

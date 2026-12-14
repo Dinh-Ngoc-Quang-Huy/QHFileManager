@@ -841,6 +841,7 @@ impl Host for RealHost {
     }
 
     fn apply(&self, file: &Path, launch: Launch) -> Result<Applied, UpdateError> {
+        update::backup_settings_before_update();
         if update::is_setup(file) {
             let mut setup = std::process::Command::new(file);
             setup.args(update::setup_flags(self.installs_silently()));

@@ -186,28 +186,12 @@ fn about_header() -> AnyElement {
                             .into_owned(),
                         ),
                 )
-                .child(about_legal())
-                .child(about_star()),
+                .child(about_legal()),
         )
         .into_any_element()
 }
 
-/// "Star Arke on GitHub": only opens the repository in the browser. Nothing is recorded and
-/// nothing depends on it.
-fn about_star() -> AnyElement {
-    // A row of its own so the button keeps its width instead of filling the column.
-    div()
-        .pt(theme::s_8())
-        .flex()
-        .child(text_button(
-            "about-star",
-            t!("settings.star_on_github"),
-            |_, _, cx| super::super::update_page::open_url(crate::build_info::SOURCE_URL, cx),
-        ))
-        .into_any_element()
-}
-
-/// The license line under the version, with links to the source code and the license texts.
+/// The license line under the version, with a link to the license texts.
 fn about_legal() -> AnyElement {
     div()
         .pt(theme::s_4())
@@ -218,13 +202,6 @@ fn about_legal() -> AnyElement {
         .text_size(theme::fs_12())
         .text_color(theme::text_muted())
         .child(t!("settings.about_legal").into_owned())
-        .child(
-            crate::components::Link::new("about-source", t!("settings.source_code").into_owned())
-                .key_stop()
-                .on_click(|_, _, cx| {
-                    super::super::update_page::open_url(crate::build_info::SOURCE_URL, cx);
-                }),
-        )
         .child(
             crate::components::Link::new("about-licenses", t!("settings.licenses").into_owned())
                 .key_stop()

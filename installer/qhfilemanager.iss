@@ -42,7 +42,7 @@ AppName=QHFileManager
 AppVersion={#AppVersion}
 AppVerName=QHFileManager {#AppVersion}
 AppPublisher=Quang Huy (based on Arke by Koimsurai)
-AppPublisherURL=https://github.com/Koimsurai/Arke
+AppPublisherURL=https://github.com/Dinh-Ngoc-Quang-Huy/QHFileManager
 VersionInfoVersion={#Copy(AppVersion, 1, Pos("-", AppVersion + "-") - 1)}
 VersionInfoProductName=QHFileManager
 VersionInfoDescription=QHFileManager setup
@@ -164,17 +164,29 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
-{ Ask a running Arke to quit before its exe is replaced. Nothing happens when none is running. }
+{ Ask a running QHFileManager to quit before its exe is replaced, and back up settings JSON
+  files so an update never loses user preferences. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
+  AppDataDir, Src: String;
 begin
   Result := '';
   if FileExists(ExpandConstant('{app}\QHFileManager.exe')) then
   begin
-    { Returns once Arke is gone (up to 10 s); whatever is left is closed by Windows. }
+    { Returns once QHFileManager is gone (up to 10 s); whatever is left is closed by Windows. }
     Exec(ExpandConstant('{app}\QHFileManager.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
+  AppDataDir := ExpandConstant('{userappdata}\Arke');
+  Src := AppDataDir + '\settings.json';
+  if FileExists(Src) then
+    CopyFile(Src, AppDataDir + '\settings.backup-before-install.json', False);
+  Src := AppDataDir + '\workspaces.json';
+  if FileExists(Src) then
+    CopyFile(Src, AppDataDir + '\workspaces.backup-before-install.json', False);
+  Src := AppDataDir + '\folder_views.json';
+  if FileExists(Src) then
+    CopyFile(Src, AppDataDir + '\folder_views.backup-before-install.json', False);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
