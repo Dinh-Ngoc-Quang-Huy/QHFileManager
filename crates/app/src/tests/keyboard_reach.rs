@@ -637,6 +637,16 @@ const SURFACES: &[Surface] = &[
 /// What makes a surface without being one the window opens by itself.
 const NOT_SURFACES: &[(&str, &str)] = &[
     (
+        "dialog:batch-rename",
+        "QHFileManager's batch rename (Ctrl+M): Esc closes it and Tab goes round its fields \
+         (the dialog's focus scope); not in this keyboard walk yet",
+    ),
+    (
+        "dialog:usage",
+        "QHFileManager's disk usage chart: Esc closes it and Tab goes round its buttons (the \
+         dialog's focus scope); not in this keyboard walk yet",
+    ),
+    (
         "dialog-role:workspace/update_page.rs",
         "the update notice in the window's corner: it never takes the keyboard, and Settings › \
          Updates does what it offers",

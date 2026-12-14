@@ -36,6 +36,8 @@ actions!(
         DeleteFiles,
         DeletePermanently,
         RenameFile,
+        /// QHFileManager: Ctrl+M, rename the selection by rules (`explorer/batch_rename.rs`).
+        BatchRename,
         /// Tab in the rename box: commits and renames the next item.
         RenameNext,
         /// Shift+Tab in the rename box: commits and renames the previous item.
@@ -58,6 +60,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-d", DeleteFiles, root),
         KeyBinding::new("shift-delete", DeletePermanently, root),
         KeyBinding::new("f2", RenameFile, root),
+        KeyBinding::new("ctrl-m", BatchRename, root),
         KeyBinding::new("ctrl-shift-n", NewFolder, root),
         KeyBinding::new("ctrl-z", UndoFileOp, root),
         KeyBinding::new("ctrl-y", RedoFileOp, root),
@@ -2272,6 +2275,57 @@ impl Explorer {
         self.selection.select_names(select.clone());
         let follow = OpFollowUp {
             dest: Some(dir.to_path_buf()),
+            select,
+            ..OpFollowUp::default()
+        };
+        self.run_op(FileOp::RenameMany { items }, follow, cx);
+    }
+
+    /// QHFileManager: Ctrl+M or the menu's "Batch rename…": the window opens the dialog for the
+    /// selection (`workspace/dialogs.rs`).
+    pub(super) fn batch_rename(&mut self, _: &BatchRename, _: &mut Window, cx: &mut Context<Self>) {
+        let targets = self.batch_rename_targets();
+        if !targets.is_empty() {
+            cx.emit(super::ExplorerEvent::BatchRename(targets));
+        }
+    }
+
+    /// The selection in the list's order with whether each is a folder.
+    pub(crate) fn batch_rename_targets(&self) -> Vec<(PathBuf, bool)> {
+        if self.search.mode {
+            return self
+                .selected_hits()
+                .into_iter()
+                .map(|(path, hit)| (path, hit.entry.is_dir_like()))
+                .collect();
+        }
+        let (Some(model), Some(view)) = (self.model.as_ref(), self.view()) else {
+            return Vec::new();
+        };
+        view.iter()
+            .filter(|e| self.selection.contains(&e.name))
+            .map(|e| (model.path.join(&*e.name), e.is_dir_like()))
+            .collect()
+    }
+
+    /// Runs the batch rename dialog's renames as one operation (one undo), selecting the new
+    /// names in the folder shown.
+    pub(crate) fn run_batch_renames(
+        &mut self,
+        items: Vec<(PathBuf, String)>,
+        finals: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if items.is_empty() {
+            return;
+        }
+        let dir = self.current_path().map(Path::to_path_buf);
+        let select: Vec<Arc<str>> = finals.into_iter().map(Arc::from).collect();
+        if !self.search.mode {
+            self.selection.select_names(select.clone());
+        }
+        let follow = OpFollowUp {
+            dest: dir,
             select,
             ..OpFollowUp::default()
         };

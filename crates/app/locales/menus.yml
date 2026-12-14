@@ -211,6 +211,30 @@ menu.set_background_right:
   fr: "Définir comme arrière-plan du volet droit"
   ko: "오른쪽 창 배경으로 설정"
   vi: "Đặt làm hình nền khung phải"
+menu.batch_rename:
+  en: "Batch rename…"
+  zh-TW: "批次重新命名…"
+  zh-CN: "批量重命名…"
+  de: "Mehrfach umbenennen…"
+  es: "Cambiar nombre en lote…"
+  pt-BR: "Renomear em lote…"
+  ja: "一括で名前を変更…"
+  ru: "Пакетное переименование…"
+  fr: "Renommer en lot…"
+  ko: "일괄 이름 바꾸기…"
+  vi: "Đổi tên hàng loạt…"
+menu.show_usage:
+  en: "Disk usage…"
+  zh-TW: "磁碟使用量…"
+  zh-CN: "磁盘占用…"
+  de: "Speicherbelegung…"
+  es: "Uso del disco…"
+  pt-BR: "Uso do disco…"
+  ja: "ディスク使用量…"
+  ru: "Занятое место…"
+  fr: "Utilisation du disque…"
+  ko: "디스크 사용량…"
+  vi: "Xem dung lượng…"
 menu.import_settings:
   en: Import as QHFileManager settings
   zh-TW: 匯入 QHFileManager 設定

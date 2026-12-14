@@ -37,6 +37,7 @@ mod details;
 mod dimensions;
 mod dnd;
 // The shared drop policy: every place that takes drops asks it (through `dnd.rs`).
+pub(crate) mod batch_rename;
 pub(crate) mod drop_policy;
 pub(crate) mod elevate;
 mod events;
@@ -606,6 +607,10 @@ pub(crate) enum ExplorerEvent {
     NetLogin(PathBuf),
     /// Extracting an archive needs its password (Workspace asks, then calls `extract_archive`).
     ArchivePassword(crate::archive_password::PasswordAsk),
+    /// QHFileManager: open the batch rename dialog for these items (path, is a folder).
+    BatchRename(Vec<(PathBuf, bool)>),
+    /// QHFileManager: open the disk usage chart of this folder.
+    ShowUsage(PathBuf),
     /// Moved to another folder (recorded in Recent).
     /// Arrived at a folder; `stepped` when the history recorded a step back to where it was.
     /// `kind` is how it got there (a history menu jump moves the timeline only once it lands).

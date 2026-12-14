@@ -10,10 +10,12 @@ use gpui::{AppContext as _, Context, Entity, Subscription, Window};
 use super::Workspace;
 use super::events::reopen_path_after_sign_in;
 use crate::archive_password::{ArchivePasswordDialog, ArchivePasswordEvent, PasswordAsk};
+use crate::batch_rename_dialog::{BatchRenameDialog, BatchRenameEvent};
 use crate::explorer::Explorer;
 use crate::motion::Leaving;
 use crate::net_dialog::{NetDialog, NetDialogEvent, NetDialogKind};
 use crate::settings::SettingsStore;
+use crate::usage_dialog::{UsageDialog, UsageEvent};
 
 /// The window's dialogs: the network dialog and the archive password dialog while they are open,
 /// and the archives waiting for theirs. Only this module opens and closes them; the window draws
@@ -31,6 +33,13 @@ pub(super) struct Dialogs {
     net_closing: Option<Leaving<Entity<NetDialog>>>,
     /// A cancelled archive password dialog fading out.
     password_closing: Option<Leaving<Entity<ArchivePasswordDialog>>>,
+    /// QHFileManager: the batch rename dialog and the pane whose selection it renames.
+    batch_rename: Option<(Entity<BatchRenameDialog>, Entity<Explorer>, Subscription)>,
+    /// A closed batch rename dialog fading out.
+    batch_rename_closing: Option<Leaving<Entity<BatchRenameDialog>>>,
+    /// QHFileManager: the disk usage chart and the pane it opened from.
+    usage: Option<(Entity<UsageDialog>, Entity<Explorer>, Subscription)>,
+    usage_closing: Option<Leaving<Entity<UsageDialog>>>,
 }
 
 impl Dialogs {
@@ -51,6 +60,28 @@ impl Dialogs {
                     .map(|ghost| ghost.value.clone())
             },
             |slot| Some(slot.dialog.clone()),
+        )
+    }
+}
+
+impl Dialogs {
+    /// The disk usage chart to draw: the open one, or a closed one fading out.
+    pub(super) fn usage(&self) -> Option<Entity<UsageDialog>> {
+        self.usage.as_ref().map_or_else(
+            || self.usage_closing.as_ref().map(|ghost| ghost.value.clone()),
+            |(dialog, _, _)| Some(dialog.clone()),
+        )
+    }
+
+    /// The batch rename dialog to draw: the open one, or a closed one fading out.
+    pub(super) fn batch_rename(&self) -> Option<Entity<BatchRenameDialog>> {
+        self.batch_rename.as_ref().map_or_else(
+            || {
+                self.batch_rename_closing
+                    .as_ref()
+                    .map(|ghost| ghost.value.clone())
+            },
+            |(dialog, _, _)| Some(dialog.clone()),
         )
     }
 }
@@ -119,6 +150,85 @@ impl Workspace {
             here: ask.here,
             _events: events,
         });
+        cx.notify();
+    }
+
+    /// QHFileManager: opens the batch rename dialog for `items` of `view`.
+    pub(super) fn open_batch_rename(
+        &mut self,
+        view: &Entity<Explorer>,
+        items: Vec<PathBuf>,
+        dirs: Vec<bool>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.dialogs.batch_rename.is_some() {
+            return;
+        }
+        let items = items.into_iter().zip(dirs).collect();
+        let dialog = cx.new(|cx| BatchRenameDialog::new(items, window, cx));
+        let events = cx.subscribe_in(&dialog, window, Self::on_batch_rename);
+        self.dialogs.batch_rename = Some((dialog, view.clone(), events));
+        cx.notify();
+    }
+
+    fn on_batch_rename(
+        &mut self,
+        _: &Entity<BatchRenameDialog>,
+        event: &BatchRenameEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((dialog, view, _)) = self.dialogs.batch_rename.take() else {
+            return;
+        };
+        self.focus_active(window, cx);
+        if let BatchRenameEvent::Submit(items, finals) = event {
+            let (items, finals) = (items.clone(), finals.clone());
+            view.update(cx, |v, cx| v.run_batch_renames(items, finals, cx));
+        }
+        Leaving::start(
+            self,
+            dialog,
+            |this| &mut this.dialogs.batch_rename_closing,
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// QHFileManager: opens the disk usage chart of `dir` for `view`.
+    pub(super) fn open_usage(
+        &mut self,
+        view: &Entity<Explorer>,
+        dir: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.dialogs.usage.is_some() {
+            return;
+        }
+        let dialog = cx.new(|cx| UsageDialog::new(dir, window, cx));
+        let events = cx.subscribe_in(&dialog, window, Self::on_usage);
+        self.dialogs.usage = Some((dialog, view.clone(), events));
+        cx.notify();
+    }
+
+    fn on_usage(
+        &mut self,
+        _: &Entity<UsageDialog>,
+        event: &UsageEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((dialog, view, _)) = self.dialogs.usage.take() else {
+            return;
+        };
+        self.focus_active(window, cx);
+        if let UsageEvent::Open(dir) = event {
+            let dir = dir.clone();
+            view.update(cx, |v, cx| v.navigate(dir, arke_core::NavKind::New, cx));
+        }
+        Leaving::start(self, dialog, |this| &mut this.dialogs.usage_closing, cx);
         cx.notify();
     }
 

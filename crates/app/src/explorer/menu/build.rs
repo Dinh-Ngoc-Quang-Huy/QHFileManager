@@ -316,6 +316,7 @@ impl Explorer {
             add_cloud_items(&mut entries, kept);
         }
         add_junk_item(&mut entries, &targets, cx);
+        add_batch_rename_item(&mut entries, &targets, self.search.mode);
         // The order dragged to in Settings › Context menu (#263); the built-in one as built.
         if let Some(ranks) = order {
             entries =
@@ -588,6 +589,12 @@ impl Explorer {
                     None,
                     C::CleanJunk,
                 ),
+                item_if(
+                    !self.search.mode,
+                    lab("show_usage", t!("menu.show_usage")),
+                    None,
+                    C::ShowUsage,
+                ),
                 item(lab("copy_path", t!("menu.copy_path")), None, C::CopyPath),
                 item(
                     lab("open_explorer", t!("menu.open_in_explorer")),
@@ -658,6 +665,11 @@ impl Explorer {
                 lab("clean_junk", t!("menu.clean_junk")),
                 None,
                 C::CleanJunk,
+            ));
+            entries.push(item(
+                lab("show_usage", t!("menu.show_usage")),
+                None,
+                C::ShowUsage,
             ));
             entries.push(MenuEntry::Separator);
             entries.push(item(pin_label(pinned), None, C::TogglePin));
@@ -1106,6 +1118,8 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::Properties => Some("properties"),
             C::SetBackground => Some("set_background"),
             C::SetBackgroundRight => Some("set_background_right"),
+            C::BatchRename => Some("batch_rename"),
+            C::ShowUsage => Some("show_usage"),
             C::ImportSettings => Some("import_settings"),
             C::ViewDetails
             | C::ViewIcons
@@ -1213,6 +1227,24 @@ fn hide_entries(entries: Vec<MenuEntry>, hidden: &[String]) -> Vec<MenuEntry> {
         out.pop();
     }
     out
+}
+
+/// QHFileManager: "Batch rename…" (Ctrl+M) when several items are selected, above Properties (or
+/// last), so the rows above keep their places.
+fn add_batch_rename_item(entries: &mut Vec<MenuEntry>, targets: &[(PathBuf, bool)], search: bool) {
+    if targets.len() < 2 || search {
+        return;
+    }
+    let row = item(
+        lab("batch_rename", t!("menu.batch_rename")),
+        Some("Ctrl+M"),
+        MenuCommand::BatchRename,
+    );
+    let at = entries
+        .iter()
+        .position(|e| matches!(e, MenuEntry::Item(i) if i.command == MenuCommand::Properties))
+        .unwrap_or(entries.len());
+    entries.insert(at, row);
 }
 
 /// QHFileManager: "Add “.bak” to junk files" (or "Remove … from") on files, above Properties

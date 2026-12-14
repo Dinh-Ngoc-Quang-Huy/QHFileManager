@@ -177,6 +177,10 @@ pub(crate) enum MenuCommand {
     SetBackground,
     /// QHFileManager: use this image as the right pane's background.
     SetBackgroundRight,
+    /// QHFileManager: rename the selection by rules (Ctrl+M).
+    BatchRename,
+    /// QHFileManager: the disk usage chart of a folder.
+    ShowUsage,
     /// Import this `.json` as an Arke settings backup.
     ImportSettings,
     /// Path bar: copy the address as plain text, without quotes.
@@ -292,7 +296,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Cut | C::DropMove | C::MoveToPeer => Icon::Cut,
         C::Copy | C::CopyAddress | C::DropCopy | C::CopyToPeer | C::CopyText => Icon::Copy,
         C::Paste => Icon::Paste,
-        C::Rename | C::EditAddress => Icon::Rename,
+        C::Rename | C::EditAddress | C::BatchRename => Icon::Rename,
         C::Delete | C::DeleteForever | C::ClearHistory | C::DropRecycle | C::DropDelete => {
             Icon::Trash
         }
@@ -318,6 +322,7 @@ const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => Icon::Folder,
         C::ToggleSearchNetwork | C::SearchInFolder => Icon::Search,
         C::CleanJunk | C::ToggleJunkExt => Icon::Trash,
+        C::ShowUsage => Icon::FtDisk,
         C::FreeUpSpace => Icon::Cloud,
         C::AddToShelf => Icon::Shelf,
         C::ToggleSync => Icon::Link,

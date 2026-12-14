@@ -118,6 +118,7 @@ impl Explorer {
             C::SelectAllText => self.preview.update(cx, PreviewPane::select_all_text),
             C::Paste => self.paste_files(&PasteFiles, window, cx),
             C::Rename => self.rename_file(&RenameFile, window, cx),
+            C::BatchRename => self.batch_rename(&crate::explorer::ops::BatchRename, window, cx),
             C::Delete => self.delete_files(&DeleteFiles, window, cx),
             C::DeleteForever => self.delete_permanently(&DeletePermanently, window, cx),
             C::NewFolder => self.new_folder(&NewFolder, window, cx),
@@ -146,6 +147,15 @@ impl Explorer {
                 };
                 if let Some(dir) = dir {
                     self.clean_junk(dir, window, cx);
+                }
+            }
+            C::ShowUsage => {
+                let dir = match targets.first() {
+                    Some((path, true)) => Some(path.clone()),
+                    _ => self.current_path().map(std::path::Path::to_path_buf),
+                };
+                if let Some(dir) = dir {
+                    cx.emit(crate::explorer::ExplorerEvent::ShowUsage(dir));
                 }
             }
             C::ToggleJunkExt => crate::explorer::junk::toggle_junk_exts(&targets, cx),

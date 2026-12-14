@@ -59,6 +59,7 @@ mod api_host;
 mod app_windows;
 mod archive_password;
 mod assets;
+mod batch_rename_dialog;
 mod bench;
 mod bench_index;
 mod bench_list;
@@ -96,6 +97,7 @@ mod op_queue;
 mod open_request;
 mod page_filter;
 mod palette;
+mod usage_dialog;
 // Where Arke keeps its files; part of the platform layer (`platform/src/paths.rs`)
 use platform::paths;
 mod place_names;
