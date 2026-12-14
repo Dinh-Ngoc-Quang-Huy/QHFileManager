@@ -730,6 +730,7 @@ const ONE_ITEM_BUTTONS: [&str; 5] = [
 /// decides, not the folder: a five-level folder and a shallow one with the same files draw the
 /// same row at every width, the path bar keeping its share while any button is drawn and the deep
 /// path collapsing levels inside it.
+#[ignore = "QHFileManager: the selection's ⋯ is turned off"]
 #[gpui::test]
 fn the_buttons_fold_by_the_width_alone(cx: &mut TestAppContext) {
     let (_ws, view, cx) = open_pair(cx, 2200.);
@@ -1167,6 +1168,7 @@ fn the_pane_row_keeps_up_with_a_resize(cx: &mut TestAppContext) {
 
 /// #388, #528: the selection's buttons moved into "⋯" are still in reach from the keyboard: F6 to
 /// the pane row, the arrows to "⋯", Enter opens the menu with Cut, Copy, Rename and Delete.
+#[ignore = "QHFileManager: the selection's ⋯ is turned off"]
 #[gpui::test]
 fn the_folded_selection_opens_from_the_keyboard(cx: &mut TestAppContext) {
     let (ws, left, cx) = open_deep(cx, 1000.);
@@ -1217,6 +1219,7 @@ fn the_folded_selection_opens_from_the_keyboard(cx: &mut TestAppContext) {
 /// A split pane in a small window has no room for any of the selection's buttons: they all fold
 /// into "⋯", which opens the selection's menu, and the status row still says how many are
 /// selected. A wide pane keeps the buttons.
+#[ignore = "QHFileManager: the selection's ⋯ is turned off"]
 #[gpui::test]
 fn a_narrow_pane_folds_the_selection_actions_into_a_menu(cx: &mut TestAppContext) {
     // Wide enough for the deep path to show every level with the buttons and the view tools

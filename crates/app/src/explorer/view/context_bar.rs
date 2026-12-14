@@ -519,8 +519,11 @@ impl Explorer {
         }
         Self::bar_space(
             row
-                // The buttons that didn't fit, in the selection's menu.
-                .when(layout.more(), |d| d.child(more_button("sel-more", cx))),
+                // QHFileManager: no "⋯" for the selection; what didn't fit is in its right-click
+                // menu.
+                .when(SELECTION_MORE && layout.more(), |d| {
+                    d.child(more_button("sel-more", cx))
+                }),
             cx,
         )
         .into_any_element()
@@ -812,7 +815,7 @@ impl Explorer {
             .flex()
             .flex_none()
             .items_center()
-            .child(more_button("sel-more", cx))
+            .when(SELECTION_MORE, |d| d.child(more_button("sel-more", cx)))
             .into_any_element()
     }
 
@@ -1032,6 +1035,10 @@ const fn hide_order(peer: bool, count: usize) -> &'static [Act] {
         (false, _) => &[Act::Open, Act::Cut, Act::Copy, Act::Delete],
     }
 }
+
+/// QHFileManager: the selection's "⋯" is off (its right-click menu has the same); the view
+/// tools' "⋯" with nothing selected stays.
+const SELECTION_MORE: bool = false;
 
 /// "⋯", for what the pane row has no room for (`id`: the selection's, or the view tools' with
 /// nothing selected): it opens the selection's context menu under it, or the folder's, which

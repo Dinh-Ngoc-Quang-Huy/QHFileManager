@@ -533,25 +533,44 @@ fn problem_text(problem: Problem) -> String {
     .into_owned()
 }
 
-/// The Help panel: what can be typed in the boxes, as PowerRename's cheat sheet.
+/// The Help panel: what can be typed in the boxes, as PowerRename's cheat sheet. QHFileManager:
+/// always in Vietnamese, whatever the app's language.
 fn help_panel() -> AnyElement {
     let entries: [(&str, std::borrow::Cow<'static, str>); 16] = [
-        ("1 · 2 · 3", t!("batch_rename.help_how")),
-        (".*", t!("batch_rename.help_regex_all")),
-        ("^   $", t!("batch_rename.help_regex_ends")),
-        ("(\\d+)  →  $1", t!("batch_rename.help_regex_group")),
-        ("\\d  \\w  \\s", t!("batch_rename.help_regex_classes")),
-        ("${}", t!("batch_rename.help_counter")),
-        ("${start=10}", t!("batch_rename.help_start")),
-        ("${increment=5}", t!("batch_rename.help_increment")),
-        ("${padding=3}", t!("batch_rename.help_padding")),
-        ("$YYYY  $YY", t!("batch_rename.help_year")),
-        ("$MM  $M", t!("batch_rename.help_month")),
-        ("$DD  $D", t!("batch_rename.help_day")),
-        ("$hh  $mm  $ss", t!("batch_rename.help_time")),
-        ("${rstringalnum=6}", t!("batch_rename.help_random")),
-        ("${rstringdigit=4}", t!("batch_rename.help_random_digits")),
-        ("Ctrl+Z", t!("batch_rename.help_undo")),
+        ("1 · 2 · 3", t!("batch_rename.help_how", locale = "vi")),
+        (".*", t!("batch_rename.help_regex_all", locale = "vi")),
+        ("^   $", t!("batch_rename.help_regex_ends", locale = "vi")),
+        (
+            "(\\d+)  →  $1",
+            t!("batch_rename.help_regex_group", locale = "vi"),
+        ),
+        (
+            "\\d  \\w  \\s",
+            t!("batch_rename.help_regex_classes", locale = "vi"),
+        ),
+        ("${}", t!("batch_rename.help_counter", locale = "vi")),
+        ("${start=10}", t!("batch_rename.help_start", locale = "vi")),
+        (
+            "${increment=5}",
+            t!("batch_rename.help_increment", locale = "vi"),
+        ),
+        (
+            "${padding=3}",
+            t!("batch_rename.help_padding", locale = "vi"),
+        ),
+        ("$YYYY  $YY", t!("batch_rename.help_year", locale = "vi")),
+        ("$MM  $M", t!("batch_rename.help_month", locale = "vi")),
+        ("$DD  $D", t!("batch_rename.help_day", locale = "vi")),
+        ("$hh  $mm  $ss", t!("batch_rename.help_time", locale = "vi")),
+        (
+            "${rstringalnum=6}",
+            t!("batch_rename.help_random", locale = "vi"),
+        ),
+        (
+            "${rstringdigit=4}",
+            t!("batch_rename.help_random_digits", locale = "vi"),
+        ),
+        ("Ctrl+Z", t!("batch_rename.help_undo", locale = "vi")),
     ];
     div()
         .id("batch-rename-help")
@@ -627,9 +646,9 @@ impl Render for BatchRenameDialog {
                 Button::new(
                     "batch-rename-help-toggle",
                     if self.help {
-                        t!("batch_rename.help_hide").into_owned()
+                        t!("batch_rename.help_hide", locale = "vi").into_owned()
                     } else {
-                        t!("batch_rename.help_show").into_owned()
+                        t!("batch_rename.help_show", locale = "vi").into_owned()
                     },
                 )
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
