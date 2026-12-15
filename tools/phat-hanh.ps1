@@ -6,8 +6,9 @@
 # Lam gi:
 #   1. Build ban release voi phien ban -Version, kenh stable, kiem tra cap nhat tu repo ben duoi.
 #   2. Tao bo cai (Inno Setup) QHFileManager-<ver>-setup.exe va file exe le QHFileManager-<ver>.exe.
-#   3. Ky tung file bang khoa rieng (%USERPROFILE%\.qhfilemanager\update-signing.key): app chi cai ban
-#      cap nhat co chu ky dung khoa nay (crates/app/src/update_sig.rs).
+#   3. Ky tung file bang khoa rieng (%USERPROFILE%\.qhfilemanager\update-signing.key, hoac ban sao
+#      ngoai repo tai ..\.qhfilemanager\update-signing.key): app chi cai ban cap nhat co chu ky dung
+#      khoa nay (crates/app/src/update_sig.rs).
 #   4. Dang len GitHub Releases bang `gh` (can `gh auth login` truoc). Khong co gh thi in huong dan
 #      tai len bang tay.
 #
@@ -24,15 +25,20 @@ param(
 $ErrorActionPreference = "Stop"
 $repoName = "Dinh-Ngoc-Quang-Huy/QHFileManager"
 $root = Split-Path -Parent $PSScriptRoot
-$keyFile = Join-Path $env:USERPROFILE ".qhfilemanager\update-signing.key"
+$keyCandidates = @(
+    (Join-Path $env:USERPROFILE ".qhfilemanager\update-signing.key"),
+    (Join-Path (Split-Path -Parent $root) ".qhfilemanager\update-signing.key")
+)
+$keyFile = $keyCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 $prefix = "QHFileManager-"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+(-(rc\.\d+|nightly\.\d{8}))?$') {
     throw "Phien ban '$Version' khong hop le: dung dang 1.2.3 (hoac 1.2.3-rc.1)."
 }
-if (-not (Test-Path $keyFile)) {
-    throw "Khong thay khoa ky $keyFile. Tao bang: cargo xtask keygen `"$keyFile`" (roi dua khoa cong khai vao update_sig.rs)."
+if (-not $keyFile) {
+    throw "Khong thay khoa ky o $($keyCandidates -join ' hoac '). Tao bang: cargo xtask keygen `"$($keyCandidates[0])`" (roi dua khoa cong khai vao update_sig.rs)."
 }
+Write-Host "== Dung khoa ky: $keyFile" -ForegroundColor DarkCyan
 
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 Set-Location $root

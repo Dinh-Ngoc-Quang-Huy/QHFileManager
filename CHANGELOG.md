@@ -12,6 +12,8 @@
 
 - **Thanh đường dẫn mặc định 2 hàng**: Ở chế độ đường dẫn gọn, thanh địa chỉ luôn giữ sẵn chiều cao 2 hàng (kể cả khi thư mục ngắn 1 hàng, đang sửa đường dẫn hay mở tìm kiếm) và chỉ giãn thêm từ hàng thứ 3 trở đi, giúp danh sách file bên dưới không bị giật lên xuống gây bấm nhầm.
 - Ẩn nút `⋯` thừa trên thanh công cụ khi chọn file để thanh đường dẫn rộng hơn.
+- **Tự động sao lưu cài đặt trước khi cập nhật**: Cả bộ cập nhật ngầm lẫn bộ cài đặt đều sao lưu sẵn `settings.json`, `workspaces.json` và `folder_views.json` trước khi ghi đè bản mới để không bao giờ mất cấu hình cá nhân.
+- **Trang Giới thiệu gọn gàng hơn**: Bỏ nút Source code & Star thừa trong Settings › Giới thiệu, cập nhật changelog "Có gì mới" và thông tin liên hệ hỗ trợ.
 
 ## 1.0.0 (2026-12-11)
 
