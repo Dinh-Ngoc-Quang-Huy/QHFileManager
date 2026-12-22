@@ -95,24 +95,30 @@ macro_rules! settings {
 
 settings! {
     plain:
-        pinned favorites quick_access_seen recycle_pinned recent one_tab_per_folder preview_pane
+        pinned favorites quick_access_seen recycle_pinned recent one_tab_per_folder
+        double_click_closes_tab preview_pane
         external_preview external_preview_switch global_search search_skip_build_dirs
-        search_history search_network search_network_auto search_network_excluded
-        search_skipped_drives search_excluded net_places net_places_removed remote_places
-        insecure_http place_names favorite_names sidebar_collapsed sidebar_peek sidebar_follow
+        search_history remember_folders remember_commands home_recent_files search_network
+        search_network_auto search_network_excluded
+        search_skipped_drives search_excluded search_defaults_added_back net_places
+        net_places_removed remote_places
+        insecure_http dav_redirects place_names favorite_names favorite_files hidden_places sidebar_collapsed
+        sidebar_peek sidebar_follow
         layout_tip_seen font background_image background_image_right background_opacity ui_scale sidebar_width
         sidebar_split show_hidden show_extensions show_thumbnails network_thumbnails
         sort_descending default_icon_size remember_folder_views keep_running open_folders_in_arke
         win_e_opens_arke single_window swipe_nav fast_recycle fast_copy confirm_recycle
         warn_extension_change queue_same_drive verify_copies external_copy junk_exts double_click_up
         folder_sizes hide_dotfiles show_protected single_click point_to_select show_checkboxes
-        status_chip group_rows details_tree full_dates show_modified show_created column_widths
-        preview_width preview_split preview_info_hidden look_width look_height column_view_widths
+        status_chip group_rows group_folders_own details_tree full_dates show_modified show_created column_widths
+        preview_width preview_room preview_split preview_info_hidden look_width look_height video_volume
+        video_muted column_view_widths
         show_type show_size show_extension show_attributes show_link_target show_dimensions
         show_age age_colors dual_pane windows_icons
         search_button commander_sidebar compact_path
         downloads_by_date small_text text_size
-        column_order decimal_sizes tray_icon menu_hidden menu_order menu_pinned menu_pin_owners
+        show_length column_order decimal_sizes kb_sizes tray_icon menu_hidden menu_order menu_layout
+        menu_pinned menu_pin_owners
         menu_pin_types menu_pin_seen pin_hint_seen expand_more_options more_options_rows mft_list
         shortcuts recent_commands update_auto update_checked update_dismissed update_route
         redirection_guard_by_policy taskbar_pins_id whats_new_auto whats_new_seen
@@ -120,10 +126,11 @@ settings! {
         onboarding_done onboarding_offered session session_windows window properties_window;
     lenient:
         tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade accent
-        tint material start_location sort_by folders default_view nav_scope language drag_default
-        update_channel_choice;
+        tint material copy_path_style start_location sort_by folders default_view nav_scope
+        language drag_default update_channel_choice group_by;
     sections:
         collapsed_sections hidden_sections;
     keys:
-        sidebar_order pane_bar_order pane_bar_hidden nav_hidden nav_sidebar_top nav_pane_bar;
+        sidebar_order pane_bar_order pane_bar_hidden nav_hidden nav_sidebar_top nav_pane_bar
+        home_hidden;
 }

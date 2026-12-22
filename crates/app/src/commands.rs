@@ -58,7 +58,6 @@ pub(crate) struct Command {
     /// Default keys, the first one is shown.
     keys: &'static [&'static str],
     /// Keys bound only in the list, left as they are when `keys` change.
-    #[cfg_attr(not(test), expect(dead_code, reason = "only the list test reads it"))]
     also: &'static [&'static str],
     /// Changes files (paste, delete, new folder, undo...): never run through the integration API
     /// (`api.rs`), which only lists and runs the others. Mark new commands that change files too.
@@ -313,6 +312,19 @@ pub(crate) static COMMANDS: &[Command] = &[
         [],
         crate::explorer::TogglePreviewDetails
     ),
+    // No key by default (#489): a group header's menu does the same.
+    command!(
+        "collapse_all_groups",
+        EXPLORER,
+        [],
+        crate::explorer::CollapseAllGroups
+    ),
+    command!(
+        "expand_all_groups",
+        EXPLORER,
+        [],
+        crate::explorer::ExpandAllGroups
+    ),
     command!(
         "copy_as_path",
         EXPLORER,
@@ -366,13 +378,13 @@ pub(crate) static COMMANDS: &[Command] = &[
     ),
     command!(
         files "undo",
-        EXPLORER,
+        crate::explorer::ops::UNDO_CONTEXTS,
         ["ctrl-z"],
         crate::explorer::ops::UndoFileOp
     ),
     command!(
         files "redo",
-        EXPLORER,
+        crate::explorer::ops::UNDO_CONTEXTS,
         ["ctrl-y", "ctrl-shift-z"],
         crate::explorer::ops::RedoFileOp
     ),
@@ -406,6 +418,12 @@ pub(crate) static COMMANDS: &[Command] = &[
         ["ctrl-shift-4"],
         crate::explorer::ViewIconsSmall
     ),
+    command!(
+        "view_list",
+        EXPLORER,
+        ["ctrl-shift-5"],
+        crate::explorer::ViewList
+    ),
     command!("view_columns", EXPLORER, [], crate::explorer::ViewColumns),
     command!(
         "view_photos",
@@ -415,6 +433,14 @@ pub(crate) static COMMANDS: &[Command] = &[
     ),
     command!("toggle_tree", EXPLORER, [], crate::explorer::ToggleTree),
     command!("select_all", LIST, ["ctrl-a"], crate::explorer::SelectAll),
+    // Ctrl+numpad plus, as in Explorer: every Details column to fit its content.
+    command!("fit_columns", LIST, ["ctrl-+"], crate::explorer::FitColumns),
+    command!(
+        "invert_selection",
+        LIST,
+        [],
+        crate::explorer::InvertSelection
+    ),
     command!(
         "quick_look",
         LIST,
@@ -516,6 +542,62 @@ pub(crate) fn shown_key(command: &Command, overrides: &Overrides, cx: &App) -> O
     keys_of(command, overrides).first().map(|k| display(k, cx))
 }
 
+/// The key command `id` has now, as shown, for a text that names it (`None`: the user cleared
+/// its keys, or there is no such command). Costs a lookup and no copy of the changes.
+pub(crate) fn key_now(id: &str, cx: &App) -> Option<String> {
+    let command = find(id)?;
+    match SettingsStore::try_global(cx) {
+        Some(store) => shown_key(command, &store.read(cx).settings.shortcuts, cx),
+        None => shown_key(command, &Overrides::new(), cx),
+    }
+}
+
+/// [`key_now`] as a text that lives for good, for the rows of a menu (their shortcut column holds
+/// `&'static str`). Each distinct key is kept once, so what leaks is the few keys a user ever gave.
+pub(crate) fn key_static(id: &str, cx: &App) -> Option<&'static str> {
+    static KEPT: parking_lot::Mutex<std::collections::BTreeSet<&'static str>> =
+        parking_lot::Mutex::new(std::collections::BTreeSet::new());
+    let shown = key_now(id, cx)?;
+    let text = {
+        let mut kept = KEPT.lock();
+        if let Some(text) = kept.get(shown.as_str()) {
+            *text
+        } else {
+            let text: &'static str = Box::leak(shown.into_boxed_str());
+            kept.insert(text);
+            text
+        }
+    };
+    Some(text)
+}
+
+/// `label` followed by the key command `id` has now, in the brackets the language uses ("Back
+/// (Alt+Left)"); the label alone when the user cleared its keys.
+pub(crate) fn with_key(label: impl std::fmt::Display, id: &str, cx: &App) -> String {
+    with_key_in(label, id, &rust_i18n::locale(), cx)
+}
+
+/// [`with_key`] with the brackets of `locale`, for a text made in another language than the one
+/// shown.
+pub(crate) fn with_key_in(
+    label: impl std::fmt::Display,
+    id: &str,
+    locale: &str,
+    cx: &App,
+) -> String {
+    let label = label.to_string();
+    match key_now(id, cx) {
+        Some(shortcut) => t!(
+            "key.with",
+            locale = locale,
+            label = label,
+            shortcut = shortcut
+        )
+        .into_owned(),
+        None => label,
+    }
+}
+
 /// `ctrl-shift-p` as `Ctrl+Shift+P`. A key Windows reports as the shifted symbol (`ctrl-_`, which
 /// is what recording Ctrl+Shift+- stores and what older settings hold) is shown as the keys
 /// pressed, `Ctrl+Shift+-`, using the current keyboard layout (#883).
@@ -571,7 +653,8 @@ pub(crate) fn chord_of(key: &Keystroke) -> Option<String> {
 }
 
 /// Whether a recorded keystroke can be a shortcut: not a bare key that a text box would take as
-/// typing. Control, Alt or Win with a key, a function key, or Delete.
+/// typing. Control, Alt or Win with a key, a function key, or Delete or Backspace (#881 #891; text
+/// boxes bind both deeper, so they keep deleting).
 pub(crate) fn assignable(key: &Keystroke) -> bool {
     if key.is_modifier_key() {
         return false;
@@ -581,7 +664,24 @@ pub(crate) fn assignable(key: &Keystroke) -> bool {
         .key
         .strip_prefix('f')
         .is_some_and(|n| n.parse::<u8>().is_ok_and(|n| (1..=24).contains(&n)));
-    m.control || m.alt || m.platform || function_key || key.key == "delete"
+    let deleting = key.key == "delete" || (key.key == "backspace" && !m.shift);
+    m.control || m.alt || m.platform || function_key || deleting
+}
+
+/// Whether `binding` is a list-only key (`Command::also`) that another command has been given in
+/// Settings: Backspace goes up in the list unless it was given to something else (#881 #891).
+fn shadowed_also(binding: &KeyBinding, overrides: &Overrides) -> bool {
+    let [key] = binding.keystrokes() else {
+        return false;
+    };
+    let chord = key.unparse(OS);
+    COMMANDS.iter().any(|c| {
+        c.also
+            .iter()
+            .any(|a| canonical(a).as_deref() == Some(chord.as_str()))
+            && binding.action().partial_eq(&*c.action())
+            && holder(&chord, c.id, overrides).is_some()
+    })
 }
 
 /// [`assignable`], and for a command that works in every program also a key the system can
@@ -698,7 +798,7 @@ fn rebuild(overrides: &Overrides, cx: &mut App) {
     let kept: Vec<KeyBinding> = map
         .borrow()
         .bindings()
-        .filter(|b| !changed.iter().any(|c| replaces(c, b)))
+        .filter(|b| !changed.iter().any(|c| replaces(c, b)) && !shadowed_also(b, overrides))
         .cloned()
         .collect();
     let mut bindings = Vec::new();
@@ -789,10 +889,24 @@ mod global_tests {
         assert!(assignable_to(global, &key("ctrl-alt-f")));
         assert!(assignable_to(global, &key("win-space")));
     }
+
+    /// #1688: Windows hands over the character Shift made (`>`) with Shift gone, so Alt+Shift+.
+    /// arrives as `alt->`. It has to be a key the system can register, like Ctrl+Alt+. is.
+    #[test]
+    fn the_global_command_takes_alt_shift_with_punctuation() {
+        let global = find("global_search").unwrap();
+        for pressed in [
+            "alt->", "alt-<", "alt-\"", "alt-?", "alt-:", "alt-_", "alt-+",
+        ] {
+            assert!(assignable_to(global, &key(pressed)), "{pressed}");
+        }
+        assert!(assignable_to(global, &key("ctrl-alt-.")));
+    }
 }
 
 /// #883: Shift with a symbol key is shown as the keys pressed, not as the symbol Windows reports.
-#[cfg(test)]
+/// Windows only: GPUI makes a keystroke shown apart from the one pressed only there.
+#[cfg(all(test, windows))]
 mod shifted_symbol_tests {
     use super::*;
 
@@ -834,7 +948,7 @@ mod shifted_symbol_tests {
             && let Some((symbol, base)) = US_ROW.iter().find(|(_, base)| *base == key.key)
         {
             let base = (*base).to_owned();
-            key.key = (*symbol).to_owned();
+            (*symbol).clone_into(&mut key.key);
             key.modifiers.shift = false;
             return KeybindingKeystroke::new(key, shown, base);
         }

@@ -284,19 +284,42 @@ impl Space {
 /// `FILE_ATTRIBUTE_SPARSE_FILE` and `FILE_ATTRIBUTE_COMPRESSED`: files whose size on disk is not
 /// their size rounded up to clusters.
 const ATTR_SPARSE_OR_COMPRESSED: u32 = 0x200 | 0x800;
+/// `FILE_ATTRIBUTE_REPARSE_POINT`: a file compressed by Windows itself (`compact /exe`, "Compress
+/// this drive's OS files") is a reparse point whose data lives in a hidden compressed stream, with
+/// no compressed attribute.
+const ATTR_REPARSE_POINT: u32 = 0x400;
+/// `FILE_ATTRIBUTE_PINNED` and `FILE_ATTRIBUTE_UNPINNED`: set on files of a cloud sync folder,
+/// which are reparse points that are not compressed.
+const ATTR_CLOUD_PIN: u32 = 0x8_0000 | 0x10_0000;
+
+/// Whether the space this file takes may be less than its size rounded up to clusters, so it must
+/// be asked from the file system (what Windows' Properties shows). Never a cloud placeholder:
+/// asking could be a download, and it takes nothing anyway.
+fn takes_less_than_its_size(entry: &Entry) -> bool {
+    !entry.is_cloud_placeholder()
+        && (entry.attributes & ATTR_SPARSE_OR_COMPRESSED != 0
+            || entry.attributes & (ATTR_REPARSE_POINT | ATTR_CLOUD_PIN) == ATTR_REPARSE_POINT)
+}
+
+/// The space `path` takes as Windows' Properties shows it: what the file system stores (the
+/// compressed or allocated size), taken in whole clusters. `None` when it can't be read.
+fn stored_on_disk(path: &Path, cluster: u64) -> Option<u64> {
+    real_on_disk(path).map(|stored| round_to_clusters(stored, cluster))
+}
 
 /// Counts one listed file into `total`.
 pub fn count_file(total: &mut Usage, entry: &Entry, cluster: u64) {
     count_with(total, entry, file_on_disk(entry, cluster));
 }
 
-/// [`count_file`] for a file listed in `dir`. Sparse and NTFS-compressed files take less than
-/// their size rounded up to clusters, so their real allocation is asked from the file system (one
-/// call each, and only those few files); every other file keeps the cluster estimate.
+/// [`count_file`] for a file listed in `dir`. Sparse, NTFS-compressed and Windows-compressed
+/// files take less than their size rounded up to clusters, so their real allocation is asked from
+/// the file system (one call each, and only those few files); every other file keeps the cluster
+/// estimate.
 pub fn count_file_in(total: &mut Usage, entry: &Entry, dir: &Path, cluster: u64) {
     let mut on_disk = file_on_disk(entry, cluster);
-    if entry.attributes & ATTR_SPARSE_OR_COMPRESSED != 0 && !entry.is_cloud_placeholder() {
-        on_disk = real_on_disk(&dir.join(&*entry.name)).unwrap_or(on_disk);
+    if takes_less_than_its_size(entry) {
+        on_disk = stored_on_disk(&dir.join(&*entry.name), cluster).unwrap_or(on_disk);
     }
     count_with(total, entry, on_disk);
 }
@@ -749,6 +772,9 @@ pub fn usage_from_listing(
     let mut target_ix = LISTED_ROOT;
     // Folders below `dir` the listing doesn't go into: (listing index, slot).
     let mut unlisted: Vec<(u32, u32)> = Vec::new();
+    // Files whose space on disk is asked from the file system: (parent index, name, estimate
+    // counted).
+    let mut stored: Vec<(u32, String, u64)> = Vec::new();
     let mut sink = |batch: Vec<crate::journal::Listed>| -> bool {
         for item in batch {
             let ix = u32::try_from(level.len()).unwrap_or(OUT);
@@ -819,7 +845,16 @@ pub fn usage_from_listing(
                     }
                     dirs.insert(ix, (item.parent, item.name));
                 } else {
-                    count_file(&mut space.usage, &item.to_entry(), cluster);
+                    let entry = item.to_entry();
+                    count_file(&mut space.usage, &entry, cluster);
+                    // The listing has no allocated size: those few files are asked after it.
+                    if takes_less_than_its_size(&entry) {
+                        stored.push((
+                            item.parent,
+                            item.name.clone(),
+                            file_on_disk(&entry, cluster),
+                        ));
+                    }
                     if parent_slot != TARGET
                         && let Some(child) = space.children.get_mut(parent_slot as usize)
                     {
@@ -847,6 +882,15 @@ pub fn usage_from_listing(
             std::io::ErrorKind::Unsupported,
             ReadToEnd("the file table listing doesn't go into it"),
         ));
+    }
+    for (parent, name, estimate) in stored {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
+        let path = listed_path(dir, target_ix, &dirs, parent).join(name);
+        if let Some(real) = stored_on_disk(&path, cluster) {
+            space.usage.on_disk = space.usage.on_disk.saturating_sub(estimate) + real;
+        }
     }
     let paths = unlisted
         .into_iter()
@@ -913,6 +957,7 @@ mod tests {
     /// categories, space on disk, folders, each folder inside, for the drive and a folder on it,
     /// whatever the letter case; links don't count, nor does anything outside the folder.
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn usage_from_the_file_table_matches_a_walk() {
         use crate::journal::{FakeJournal, LISTED_ROOT, Listed};
         let item = |parent: u32, name: &str, dir: bool, size: u64| Listed {
@@ -1017,6 +1062,7 @@ mod tests {
     /// still walked as before: nothing in it is counted twice, and the count matches a walk
     /// (#827).
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn cloud_folders_in_the_file_table_count_once() {
         use crate::journal::FakeJournal;
         const CLOUD_DIR: u32 = 0x10 | 0x400 | 0x40_0000;
@@ -1048,6 +1094,7 @@ mod tests {
     /// count of the profiles folder or the drive walks them, so what can be read counts and the
     /// rest makes it "at least"; a count inside one is left to a walk. Any letter case.
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn hidden_profiles_are_walked_from_the_file_table() {
         use crate::journal::{FakeJournal, LISTED_ROOT, Listed};
         let item = |parent: u32, name: &str, dir: bool, size: u64| Listed {
@@ -1128,6 +1175,7 @@ mod tests {
     /// Several roots in one pass count the same as walking each one alone, each into its own
     /// group; an unreadable root makes only its group partial; no roots start nothing.
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn usage_of_many_matches_walking_each_root() {
         let fs = FakeFs::new();
         fs.insert_dir(r"C:\a", vec![file("a.mp4", 5000), dir("x")]);
@@ -1163,6 +1211,7 @@ mod tests {
 
     /// The pass reports what is counted so far while it runs, never more than the end result.
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn usage_of_many_reports_progress() {
         let fs = FakeFs::new();
         fs.insert_dir(r"C:\a", vec![file("f", 10), dir("slow")]);
@@ -1225,6 +1274,7 @@ mod tests {
     /// A walker that panics (a bug, a driver's) doesn't hang the count nor take it down: what
     /// it was listing counts as unread, the rest is counted; even when every walker panics.
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn a_panicking_walker_leaves_a_partial_count() {
         let fs = FakeFs::new();
         fs.insert_dir(r"C:\q", vec![dir("bad"), dir("good")]);
@@ -1244,6 +1294,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn usage_counts_files_folders_and_space_on_disk() {
         let fs = FakeFs::new();
         let placeholder = 0x40_0000;
@@ -1302,6 +1353,7 @@ mod tests {
     /// below each (files directly in the root belong to none of them); the walk reports as it
     /// goes.
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn space_splits_by_category_and_by_folder() {
         let fs = FakeFs::new();
         fs.insert_dir(
@@ -1363,6 +1415,23 @@ mod tests {
         assert_eq!(usage.bytes, 5010);
     }
 
+    /// #1995: which files are asked for their stored size. Windows-compressed files (reparse
+    /// points) count with the NTFS-compressed and sparse ones; cloud placeholders and the
+    /// reparse points of a sync folder don't.
+    #[test]
+    fn only_files_that_may_take_less_than_their_size_are_asked() {
+        let with = |attributes| {
+            takes_less_than_its_size(&Entry::new("f", EntryKind::File, 10, None, attributes))
+        };
+        assert!(!with(0));
+        assert!(with(0x800), "NTFS compressed");
+        assert!(with(0x200), "sparse");
+        assert!(with(0x400), "compressed by Windows");
+        assert!(!with(0x400 | 0x40_0000), "cloud placeholder");
+        assert!(!with(0x400 | 0x8_0000), "pinned file of a sync folder");
+        assert!(!with(0x400 | 0x10_0000), "unpinned file of a sync folder");
+    }
+
     fn file(name: &str, size: u64) -> Entry {
         Entry::new(name, EntryKind::File, size, None, 0)
     }
@@ -1372,6 +1441,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn sums_nested_files_and_skips_links() {
         let fs = FakeFs::new();
         fs.insert_dir(r"C:\s", vec![dir("a"), file("top.txt", 10)]);
@@ -1392,6 +1462,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     fn tree_walk_reports_subfolders_on_the_way() {
         let fs = FakeFs::new();
         let at = |s| Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(s));
@@ -1440,10 +1511,10 @@ mod tests {
     fn real_fs_walk_matches_listing() {
         let tmp_dir = tempfile::tempdir().unwrap();
         let root = tmp_dir.path().to_path_buf();
-        std::fs::create_dir_all(root.join(r"a\b")).unwrap();
+        std::fs::create_dir_all(root.join("a/b")).unwrap();
         std::fs::write(root.join("one"), [0u8; 10]).unwrap();
-        std::fs::write(root.join(r"a\two"), [0u8; 200]).unwrap();
-        std::fs::write(root.join(r"a\b\three"), [0u8; 3000]).unwrap();
+        std::fs::write(root.join("a/two"), [0u8; 200]).unwrap();
+        std::fs::write(root.join("a/b/three"), [0u8; 3000]).unwrap();
         let cancel = AtomicBool::new(false);
         let real = crate::fs::RealFs;
         let size = dir_size(&real, &root, &cancel).unwrap();

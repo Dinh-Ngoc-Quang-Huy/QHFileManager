@@ -671,7 +671,8 @@ const SYMBOLS: [(&[&str], &str); 15] = [
         &["${rstringdigit=4}", "${rstringalpha=4}"],
         "batch_rename.help_random_digits",
     ),
-    (&["Ctrl+Z"], "batch_rename.help_undo"),
+    // Its key is the user's (`help_panel`).
+    (&[], "batch_rename.help_undo"),
 ];
 
 /// Vietnamese, whatever the app's language: the Help panel's text.
@@ -751,8 +752,13 @@ impl BatchRenameDialog {
         let symbols: Vec<AnyElement> = SYMBOLS
             .iter()
             .map(|(codes, key)| {
+                let undo = codes
+                    .is_empty()
+                    .then(|| crate::commands::key_static("undo", cx))
+                    .flatten();
                 let chips: Vec<_> = codes
                     .iter()
+                    .chain(undo.as_ref())
                     .map(|code| {
                         chip_ix += 1;
                         Self::copy_chip(("batch-rename-help-chip", chip_ix), code, cx)

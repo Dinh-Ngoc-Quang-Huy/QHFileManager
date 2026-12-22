@@ -77,7 +77,7 @@ impl Workspace {
         window: &Window,
         cx: &App,
     ) -> Vec<AnyElement> {
-        let place = crate::explorer::title_search_place(cx);
+        let place = crate::explorer::title_search_place(window, cx);
         // The name's room: its padding, the icon, the gap and the text.
         let name_w =
             theme::s_8() * 3. + theme::icon() + crate::explorer::title_name_width(&name, window);
@@ -273,11 +273,11 @@ impl Workspace {
     /// every section hidden with the tabs on top): the Arke mark and Settings, which its top row
     /// and its foot had.
     pub(super) fn window_lead(cx: &mut Context<Self>) -> AnyElement {
-        Self::window_lead_of(cx.entity().downgrade())
+        Self::window_lead_of(cx.entity().downgrade(), cx)
     }
 
     /// [`Self::window_lead`] for a view of the window other than the workspace (Settings).
-    pub(super) fn window_lead_of(ws: gpui::WeakEntity<Self>) -> AnyElement {
+    pub(super) fn window_lead_of(ws: gpui::WeakEntity<Self>, cx: &gpui::App) -> AnyElement {
         div()
             .debug_selector(|| "window-lead".to_owned())
             .flex()
@@ -294,7 +294,9 @@ impl Workspace {
                     t!("settings.title"),
                 )
                 .into_div()
-                .aria_keyshortcuts("Ctrl+,")
+                .when_some(crate::commands::key_now("open_settings", cx), |d, key| {
+                    d.aria_keyshortcuts(key)
+                })
                 .tooltip_below(t!("settings.title").into_owned())
                 .on_click(move |_: &ClickEvent, window, cx| {
                     let _ = ws.update(cx, |this, cx| {
@@ -309,7 +311,9 @@ impl Workspace {
     fn title_new_tab(cx: &mut Context<Self>) -> AnyElement {
         crate::components::IconButton::new("strip-new-tab", Icon::Plus, t!("sidebar.new_tab"))
             .into_div()
-            .aria_keyshortcuts("Ctrl+T")
+            .when_some(crate::commands::key_now("go_to_folder", cx), |d, key| {
+                d.aria_keyshortcuts(key)
+            })
             .tooltip_below(t!("sidebar.new_tab").into_owned())
             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                 this.open_palette(&OpenPalette, window, cx);
@@ -318,7 +322,7 @@ impl Workspace {
     }
 
     /// "All tabs": lists every tab to switch to, with what the row had no room for (`fold`).
-    fn all_tabs_list(fold: tabstrip::TitleFold, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn all_tabs_list(fold: tabstrip::TitleFold, cx: &mut Context<Self>) -> AnyElement {
         crate::components::IconButton::new("all-tabs", Icon::ChevronRight, t!("tabs.all"))
             .turn(std::f32::consts::FRAC_PI_2)
             .into_div()
@@ -332,7 +336,7 @@ impl Workspace {
 
     /// The rows of the "All tabs" list: each tab by its title, then a new tab and the workspaces
     /// when the row had no room for their buttons.
-    fn all_tabs_menu(
+    pub(super) fn all_tabs_menu(
         &self,
         fold: tabstrip::TitleFold,
         cx: &App,

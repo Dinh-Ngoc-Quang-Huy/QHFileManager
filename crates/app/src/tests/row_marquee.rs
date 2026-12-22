@@ -126,6 +126,57 @@ fn assert_marquee(
     );
 }
 
+/// #1313: once the list has scrolled while a marquee is drawn, where it started is far above what
+/// is shown; its box stays inside the list instead of drawing over the tabs and the toolbar.
+#[gpui::test]
+fn a_marquee_box_stays_inside_the_list_once_it_scrolled(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    fs.insert_dir(
+        r"C:\many",
+        (0..300)
+            .map(|i| {
+                Entry::new(
+                    format!("f{i:03}.txt").as_str(),
+                    EntryKind::File,
+                    1,
+                    Some(modified),
+                    0,
+                )
+            })
+            .collect(),
+    );
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::default(), r"C:\many");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\many"));
+    cx.simulate_resize(gpui::size(px(1400.), px(800.)));
+    cx.run_until_parked();
+    let x = drawn(cx, "name:f000.txt").right() + px(40.);
+    let from = on_row(&view, cx, x, 2.);
+    press_and_move(&view, cx, from);
+    assert!(view.update(cx, |v, _| v.marquee_started_for_test()));
+    // The list scrolls far down under the held button, then the pointer moves on.
+    view.update(cx, |v, _| v.set_list_scroll_for_test(px(3000.)));
+    let list = view.update(cx, |v, _| v.list_bounds_for_test());
+    cx.simulate_mouse_move(
+        point(x + px(20.), list.bottom() - px(30.)),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    let shown = drawn(cx, "marquee-box");
+    assert!(
+        shown.top() >= list.top() - px(0.5) && shown.bottom() <= list.bottom() + px(0.5),
+        "the box {shown:?} stays in the list {list:?}"
+    );
+    cx.simulate_mouse_up(
+        point(x + px(20.), list.bottom() - px(30.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 fn a_drag_from_the_name_text_drags_the_item(cx: &mut TestAppContext) {
     let (view, cx) = open_rows(cx);
@@ -158,7 +209,7 @@ fn a_selected_row_drags_from_its_blank_space(cx: &mut TestAppContext) {
     press_and_move(&view, cx, second);
     assert!(cx.update(|_, cx| cx.has_active_drag()), "the files drag");
     assert!(!view.update(cx, |v, _| v.marquee_started_for_test()));
-    let dragged = view.update(cx, |v, _| v.dragged(1, false).paths.len());
+    let dragged = view.update(cx, |v, _| v.dragged(1, None).paths.len());
     assert_eq!(dragged, 3, "all the selected files");
     release(&view, cx, second);
 
@@ -195,7 +246,7 @@ fn a_ctrl_drag_takes_the_whole_selection(cx: &mut TestAppContext) {
         cx.simulate_mouse_move(to, Some(MouseButton::Left), ctrl);
         cx.run_until_parked();
         assert!(cx.update(|_, cx| cx.has_active_drag()), "the files drag");
-        assert_eq!(view.update(cx, |v, _| v.dragged(1, false).paths.len()), 3);
+        assert_eq!(view.update(cx, |v, _| v.dragged(1, None).paths.len()), 3);
         cx.simulate_keystrokes("escape");
         cx.simulate_mouse_up(to, MouseButton::Left, ctrl);
         cx.run_until_parked();

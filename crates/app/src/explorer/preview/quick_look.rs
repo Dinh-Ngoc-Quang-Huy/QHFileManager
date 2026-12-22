@@ -15,12 +15,14 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use super::super::{AppEvent, kind_icon};
+use super::super::AppEvent;
 use super::load::{gzip_summary, shows_pixel_size};
 use super::pane::{
-    PANE_IMAGE_RATIO, PreviewEvent, PreviewPane, archive_summary, media_placeholder,
+    PANE_IMAGE_RATIO, PreviewEvent, PreviewPane, archive_summary, media_placeholder, preview_icon,
 };
-use super::zoom::{DOC_ZOOM_NORMAL, actual_size, fit_rect, shown_rect};
+use super::zoom::{
+    DOC_ZOOM_NORMAL, actual_size, fit_rect, pinch_notches, shown_rect, wheel_notches,
+};
 use super::{PageTurn, PdfView, Preview, PreviewBody};
 use crate::a11y::A11yExt as _;
 use crate::splitter::{DragEnd, Splitter};
@@ -461,10 +463,7 @@ impl PreviewPane {
             .gap(theme::s_12())
             .pl(theme::s_16())
             .pr(theme::s_8())
-            .child(kind_icon(
-                known_kind(&preview.path, &preview.entry),
-                theme::icon_lg(),
-            ))
+            .child(preview_icon(preview, theme::icon_lg()))
             .child(
                 div()
                     .flex_1()
@@ -837,6 +836,24 @@ impl PreviewPane {
         canvas(
             |bounds, _, _| bounds,
             move |_, bounds, window, _| {
+                // A pinch on a precision touchpad zooms by what the fingers did (#1921).
+                let pinched = this.clone();
+                window.on_mouse_event(move |e: &gpui::PinchEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture || !bounds.contains(&e.position) {
+                        return;
+                    }
+                    let scale = window.scale_factor();
+                    let used = pinched.update(cx, |this, cx| {
+                        if !this.props.look_open {
+                            return false;
+                        }
+                        this.look_zoom_wheel(e.position, pinch_notches(e.delta), scale, cx);
+                        true
+                    });
+                    if used {
+                        cx.stop_propagation();
+                    }
+                });
                 window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture || !bounds.contains(&e.position) {
                         return;
@@ -849,7 +866,7 @@ impl PreviewPane {
                             return false;
                         }
                         if e.modifiers.control {
-                            this.look_zoom_wheel(e.position, delta.y / (line * 3.), scale, cx);
+                            this.look_zoom_wheel(e.position, wheel_notches(delta.y, line), scale, cx);
                             return true;
                         }
                         this.look_wheel_pages(delta, cx)
@@ -882,6 +899,14 @@ impl PreviewPane {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // The next item still loading, briefly: the picture before it stays (#1184), rather than
+        // an empty stage between the two. Past the grace the placeholder shows as before.
+        if let PreviewBody::Loading(since) = preview.body
+            && since.elapsed() < super::LOADING_GRACE
+            && let Some(leaving) = &self.previewer.leaving
+        {
+            return self.quick_look_body(leaving, window, cx);
+        }
         // The text drawn below is placed anew.
         let select = &self.previewer.look_select;
         select.begin_frame();
@@ -897,7 +922,6 @@ impl PreviewPane {
             )
             .into_any_element()
         };
-        let kind = known_kind(&preview.path, &preview.entry);
         let zoom = self.doc_zoom();
         let (width, height, image) = match &preview.body {
             PreviewBody::Image {
@@ -961,7 +985,7 @@ impl PreviewPane {
                     gzip_summary(inner)
                 );
                 return look_empty(
-                    kind_icon(kind, theme::icon_hero()),
+                    preview_icon(preview, theme::icon_hero()),
                     Some(detail.into()),
                     open(),
                 );
@@ -972,7 +996,7 @@ impl PreviewPane {
                     detail = format!("{detail} · {}", format_size(preview.entry.size));
                 }
                 return look_empty(
-                    kind_icon(kind, theme::icon_hero()),
+                    preview_icon(preview, theme::icon_hero()),
                     Some(detail.into()),
                     open(),
                 );
@@ -990,9 +1014,20 @@ impl PreviewPane {
             }
             PreviewBody::Unreadable(reason) => {
                 return look_empty(
-                    kind_icon(kind, theme::icon_hero()),
+                    preview_icon(preview, theme::icon_hero()),
                     Some(reason.clone()),
                     open(),
+                );
+            }
+            PreviewBody::Locked => {
+                return look_empty(
+                    gpui::svg()
+                        .path(crate::assets::Icon::Lock.path())
+                        .size(theme::icon_hero() / 2.)
+                        .text_color(theme::text_subtle())
+                        .into_any_element(),
+                    Some(t!("preview.locked").into_owned().into()),
+                    Self::password_button("ql-password", true, cx),
                 );
             }
             PreviewBody::Document(doc) => {
@@ -1104,6 +1139,7 @@ impl PreviewPane {
         };
         let stage = div()
             .id("ql-image")
+            .debug_selector(|| "ql-image".into())
             .relative()
             .size_full()
             .overflow_hidden()
@@ -1149,7 +1185,7 @@ impl PreviewPane {
             // make one zoom step.
             .on_scroll(cx.listener(|this, e: &ScrollEvent, window, cx| {
                 let line = crate::theme::scaled_px(20.);
-                let notches = e.delta.pixel_delta(line).y / (line * 3.);
+                let notches = wheel_notches(e.delta.pixel_delta(line).y, line);
                 this.wheel_zoom(e.position, notches, window.scale_factor(), cx);
                 cx.stop_propagation();
             }));

@@ -7,7 +7,9 @@ use std::borrow::Cow;
 use gpui::{AnyElement, ClickEvent, Context, Entity, Focusable as _, Window, div, prelude::*};
 use rust_i18n::t;
 
-use super::rows::{card, choice, command_field, set, sub_row, sub_row_with, switch, text_button};
+use super::rows::{
+    card, choice, command_field, set, sub_row, sub_row_with, switch, text_button, two_controls,
+};
 use super::{Page, SettingsPanel};
 use crate::assets::Icon;
 use crate::explorer::drop_policy::DragDefault;
@@ -112,17 +114,12 @@ fn thumbnail_controls(s: &Settings, cx: &mut Context<SettingsPanel>) -> AnyEleme
         return toggle;
     };
     let size = arke_core::format::format_size_base(bytes, s.decimal_sizes);
-    div()
-        .flex()
-        .items_center()
-        .gap(theme::s_12())
-        .child(text_button(
-            "clear-thumbnail-cache",
-            t!("settings.clear_thumbnail_cache", size = size),
-            cx.listener(|_, _: &ClickEvent, _, cx| SettingsPanel::clear_thumbnail_cache(cx)),
-        ))
-        .child(toggle)
-        .into_any_element()
+    let clear = text_button(
+        "clear-thumbnail-cache",
+        t!("settings.clear_thumbnail_cache", size = size),
+        cx.listener(|_, _: &ClickEvent, _, cx| SettingsPanel::clear_thumbnail_cache(cx)),
+    );
+    two_controls(clear, theme::s_12(), toggle)
 }
 
 on_off_row!(
@@ -302,9 +299,17 @@ on_off_row!(
 // Integration › Other programs.
 
 /// What the external copy program's empty field shows: its syntax by example (`external.rs`).
-pub(super) const COPY_PLACEHOLDER: &str = "program.exe {op} {sources} {dest}";
+pub(super) const COPY_PLACEHOLDER: &str = if cfg!(windows) {
+    "program.exe {op} {sources} {dest}"
+} else {
+    "program {op} {sources} {dest}"
+};
 /// The same for the external preview program.
-pub(super) const PREVIEW_PLACEHOLDER: &str = "program.exe {file}";
+pub(super) const PREVIEW_PLACEHOLDER: &str = if cfg!(windows) {
+    "program.exe {file}"
+} else {
+    "program {file}"
+};
 
 /// The program Space hands an item to instead of Arke's own Quick Look.
 pub(super) fn external_preview(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
@@ -313,7 +318,8 @@ pub(super) fn external_preview(p: &Page<'_>, cx: &mut Context<SettingsPanel>) ->
     card(
         Icon::Preview,
         t!("settings.external_preview"),
-        Some(t!("settings.external_preview_desc")),
+        // The pipe form is a Windows named pipe; elsewhere only the command line is taken.
+        cfg!(windows).then(|| t!("settings.external_preview_desc")),
         command_field((input, focused)),
     )
 }

@@ -7,6 +7,18 @@
 ; all users by default (C:\Program Files\QHFileManager, with administrator approval); the first
 ; dialog also offers "only for me" (%LOCALAPPDATA%\Programs\QHFileManager). Settings stay in %APPDATA%\Arke.
 ; See arke.iss for RedirectionGuard, the COM class and the uninstall steps, which work the same.
+;
+; The program file goes in as QHFileManager.exe.new, is started once to see that it runs, and takes the name
+; QHFileManager.exe by two renames, the old one becoming QHFileManager.exe.kept (`PutNewIn`). Left to Inno Setup, the
+; old file is deleted before the new one takes its name, and rolling back doesn't bring it back, so
+; a rename that failed left no Arke at all (#1723); and whatever runs from QHFileManager.exe had to be ended
+; first, with the windows of the programs in Arke's menu helper (#1739). A running program can be
+; renamed, and goes on with the file it started from.
+; When an update fails, the old version is there or goes back, and is started again. If no QHFileManager.exe
+; can be had at all, folders are handed back to File Explorer. Setup's log is kept as
+; setup-failed.log beside Arke's own log, and the download's signature is renamed to .failed: no
+; Arke runs a download without its signature, and one that knows the mark doesn't put that version
+; in by itself again (crates/app/src/update.rs, `failed_setups`).
 
 ; 6.7.0 to 6.7.3 pass RedirectionGuard on to the programs [Run] starts (see above).
 ; A warning here, not an error: the app restarts itself through the desktop shell when it gets the
@@ -73,15 +85,29 @@ WizardImageBackColor=$fbfbfb
 WizardImageBackColorDynamicDark=$272727
 Compression=lzma2/max
 SolidCompression=yes
-; Arke is asked to quit first (PrepareToInstall); whatever is left is closed by Windows.
-CloseApplications=force
-CloseApplicationsFilter=QHFileManager.exe
+; Arke is asked to quit first (PrepareToInstall). Nothing else is closed: see above.
+CloseApplications=no
 RestartApplications=no
+; A log in the temp folder every time: an update runs unseen, and its log says why it failed.
+SetupLogging=yes
 
-; Traditional and Simplified Chinese when this Inno Setup has them (they ship as unofficial
-; translations in some versions).
+; Every language of the app that this Inno Setup has a translation for. Some ship as unofficial
+; translations, and which ones differ between versions, so each is added only when its file is
+; there. The names are the language codes of the app, lower case without the dash (`ptbr`).
 #define ZhTw FileExists(CompilerPath + "Languages\ChineseTraditional.isl")
 #define ZhCn FileExists(CompilerPath + "Languages\ChineseSimplified.isl")
+#define LangJa FileExists(CompilerPath + "Languages\Japanese.isl")
+#define LangDe FileExists(CompilerPath + "Languages\German.isl")
+#define LangEs FileExists(CompilerPath + "Languages\Spanish.isl")
+#define LangPtBr FileExists(CompilerPath + "Languages\BrazilianPortuguese.isl")
+#define LangRu FileExists(CompilerPath + "Languages\Russian.isl")
+#define LangFr FileExists(CompilerPath + "Languages\French.isl")
+#define LangKo FileExists(CompilerPath + "Languages\Korean.isl")
+#define LangTh FileExists(CompilerPath + "Languages\Thai.isl")
+#define LangVi FileExists(CompilerPath + "Languages\Vietnamese.isl")
+#define LangIt FileExists(CompilerPath + "Languages\Italian.isl")
+#define LangPl FileExists(CompilerPath + "Languages\Polish.isl")
+#define LangUk FileExists(CompilerPath + "Languages\Ukrainian.isl")
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -91,10 +117,93 @@ Name: "zhtw"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
 #if ZhCn
 Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 #endif
+#if LangJa
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+#endif
+#if LangDe
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+#endif
+#if LangEs
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+#endif
+#if LangPtBr
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+#endif
+#if LangRu
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+#endif
+#if LangFr
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+#endif
+#if LangKo
+Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
+#endif
+#if LangTh
+Name: "th"; MessagesFile: "compiler:Languages\Thai.isl"
+#endif
+#if LangVi
+Name: "vi"; MessagesFile: "compiler:Languages\Vietnamese.isl"
+#endif
+#if LangIt
+Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
+#endif
+#if LangPl
+Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
+#endif
+#if LangUk
+Name: "uk"; MessagesFile: "compiler:Languages\Ukrainian.isl"
+#endif
 
 [Messages]
 ; The tasks page starts the install (no Ready page), and its button says so.
 en.SelectTasksLabel2=Select the additional tasks you would like Setup to perform while installing [name], then click Install.
+#if Arch == "arm64"
+; What Setup says on a PC `ArchitecturesAllowed` leaves out (a Windows too old has a message of its
+; own). Its usual text blames the version of Windows (#1507).
+en.WindowsVersionNotSupported=This is the ARM64 version of QHFileManager, for Windows PCs with an ARM processor. This PC needs the other one: QHFileManager-setup.exe, on the same download page.
+#if ZhTw
+zhtw.WindowsVersionNotSupported=這是 QHFileManager 的 ARM64 版，給使用 ARM 處理器的 Windows 電腦。這台電腦要用另一個安裝檔：同一個下載頁的 QHFileManager-setup.exe。
+#endif
+#if ZhCn
+zhcn.WindowsVersionNotSupported=这是 QHFileManager 的 ARM64 版，给使用 ARM 处理器的 Windows 电脑。这台电脑要用另一个安装包：同一个下载页的 QHFileManager-setup.exe。
+#endif
+#if LangJa
+ja.WindowsVersionNotSupported=これは ARM64 版の QHFileManager です。ARM プロセッサを搭載した Windows PC 用です。この PC には別のインストーラー QHFileManager-setup.exe が必要です。同じダウンロードページにあります。
+#endif
+#if LangDe
+de.WindowsVersionNotSupported=Dies ist die ARM64-Version von QHFileManager für Windows-PCs mit ARM-Prozessor. Dieser PC benötigt die andere Version: QHFileManager-setup.exe auf derselben Download-Seite.
+#endif
+#if LangEs
+es.WindowsVersionNotSupported=Esta es la versión ARM64 de QHFileManager, para PC con Windows y procesador ARM. Este PC necesita la otra: QHFileManager-setup.exe, en la misma página de descarga.
+#endif
+#if LangPtBr
+ptbr.WindowsVersionNotSupported=Esta é a versão ARM64 do QHFileManager, para PCs com Windows e processador ARM. Este PC precisa da outra: QHFileManager-setup.exe, na mesma página de download.
+#endif
+#if LangRu
+ru.WindowsVersionNotSupported=Это версия QHFileManager для ARM64, предназначенная для компьютеров Windows с процессором ARM. Для этого компьютера нужна другая версия: QHFileManager-setup.exe на той же странице загрузки.
+#endif
+#if LangFr
+fr.WindowsVersionNotSupported=Ceci est la version ARM64 d'QHFileManager, pour les PC Windows à processeur ARM. Ce PC a besoin de l'autre version : QHFileManager-setup.exe, sur la même page de téléchargement.
+#endif
+#if LangKo
+ko.WindowsVersionNotSupported=이 설치 파일은 ARM 프로세서를 사용하는 Windows PC용 QHFileManager ARM64 버전입니다. 이 PC에는 같은 다운로드 페이지에 있는 다른 설치 파일인 QHFileManager-setup.exe가 필요합니다.
+#endif
+#if LangTh
+th.WindowsVersionNotSupported=นี่คือ QHFileManager รุ่น ARM64 สำหรับพีซี Windows ที่ใช้โปรเซสเซอร์ ARM พีซีเครื่องนี้ต้องใช้อีกรุ่นหนึ่ง คือ QHFileManager-setup.exe ในหน้าดาวน์โหลดเดียวกัน
+#endif
+#if LangVi
+vi.WindowsVersionNotSupported=Đây là bản ARM64 của QHFileManager, dành cho PC Windows dùng bộ xử lý ARM. PC này cần bản còn lại: QHFileManager-setup.exe, trên cùng trang tải xuống.
+#endif
+#if LangIt
+it.WindowsVersionNotSupported=Questa è la versione ARM64 di QHFileManager, per PC Windows con processore ARM. Questo PC richiede l'altra versione: QHFileManager-setup.exe, nella stessa pagina di download.
+#endif
+#if LangPl
+pl.WindowsVersionNotSupported=To jest wersja ARM64 programu QHFileManager, przeznaczona dla komputerów z systemem Windows i procesorem ARM. Ten komputer wymaga drugiej wersji: QHFileManager-setup.exe, na tej samej stronie pobierania.
+#endif
+#if LangUk
+uk.WindowsVersionNotSupported=Це версія QHFileManager для ARM64, призначена для комп'ютерів Windows із процесором ARM. Цьому комп'ютеру потрібна інша версія: QHFileManager-setup.exe на тій самій сторінці завантаження.
+#endif
+#endif
 
 [CustomMessages]
 en.KeepSettings=Keep your QHFileManager settings, pinned folders and workspaces for next time?
@@ -104,18 +213,63 @@ zhtw.KeepSettings=要保留 QHFileManager 的設定、釘選的資料夾和工�
 #if ZhCn
 zhcn.KeepSettings=要保留 QHFileManager 的设置、固定的文件夹和工作区，下次安装时继续使用吗？
 #endif
+#if LangJa
+ja.KeepSettings=次回のために、QHFileManager の設定、ピン留めしたフォルダー、ワークスペースを保持しますか？
+#endif
+#if LangDe
+de.KeepSettings=Sollen Ihre QHFileManager-Einstellungen, angehefteten Ordner und Arbeitsbereiche für das nächste Mal behalten werden?
+#endif
+#if LangEs
+es.KeepSettings=¿Quieres conservar la configuración de QHFileManager, las carpetas ancladas y los espacios de trabajo para la próxima vez?
+#endif
+#if LangPtBr
+ptbr.KeepSettings=Manter as configurações do QHFileManager, as pastas fixadas e os espaços de trabalho para a próxima vez?
+#endif
+#if LangRu
+ru.KeepSettings=Сохранить параметры QHFileManager, закреплённые папки и рабочие области для следующего раза?
+#endif
+#if LangFr
+fr.KeepSettings=Conserver les paramètres d'QHFileManager, les dossiers épinglés et les espaces de travail pour la prochaine fois ?
+#endif
+#if LangKo
+ko.KeepSettings=다음에 사용할 수 있도록 QHFileManager 설정, 고정한 폴더, 작업 영역을 보관하시겠습니까?
+#endif
+#if LangTh
+th.KeepSettings=เก็บการตั้งค่า QHFileManager โฟลเดอร์ที่ปักหมุด และพื้นที่ทำงานไว้สำหรับครั้งถัดไปหรือไม่
+#endif
+#if LangVi
+vi.KeepSettings=Giữ lại cài đặt QHFileManager, các thư mục đã ghim và không gian làm việc cho lần sau?
+#endif
+#if LangIt
+it.KeepSettings=Mantenere le impostazioni di QHFileManager, le cartelle fissate e le aree di lavoro per la prossima volta?
+#endif
+#if LangPl
+pl.KeepSettings=Zachować ustawienia QHFileManager, przypięte foldery i obszary robocze na następny raz?
+#endif
+#if LangUk
+uk.KeepSettings=Зберегти параметри QHFileManager, закріплені папки та робочі області на наступний раз?
+#endif
 
 [Tasks]
+; Shortcuts are made on a first install only (`Updating`, #1712): Setup would otherwise tick this
+; again as the last install left it and bring back a shortcut the user deleted or moved.
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "QHFileManager.exe"; Flags: ignoreversion
+Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "QHFileManager.exe.new"; Flags: ignoreversion; AfterInstall: PutNewIn
+
+[UninstallDelete]
+; Setup only knows QHFileManager.exe.new.
+Type: files; Name: "{app}\QHFileManager.exe"
+Type: files; Name: "{app}\QHFileManager.exe.kept*"
 
 [Icons]
 ; The installed copy's AppUserModelID (`crates/platform/src/windows/app_id.rs`): pinned from
 ; these, Arke shares the taskbar button of its windows (#589).
-Name: "{autoprograms}\QHFileManager"; Filename: "{app}\QHFileManager.exe"; AppUserModelID: "Koimsurai.Arke"
-Name: "{autodesktop}\QHFileManager"; Filename: "{app}\QHFileManager.exe"; AppUserModelID: "Koimsurai.Arke"; Tasks: desktopicon
+; An update makes none (`Updating`): one the user deleted stays deleted, one they moved stays where
+; it is, and one that is there isn't touched (it points at the same QHFileManager.exe).
+Name: "{autoprograms}\QHFileManager"; Filename: "{app}\QHFileManager.exe"; AppUserModelID: "Koimsurai.Arke"; Check: IsFirstInstall
+Name: "{autodesktop}\QHFileManager"; Filename: "{app}\QHFileManager.exe"; AppUserModelID: "Koimsurai.Arke"; Tasks: desktopicon; Check: IsFirstInstall
 
 [Registry]
 ; All users only (#451): "Open folders in Arke" points folders at Arke's COM class from HKCU, but a
@@ -129,20 +283,49 @@ Root: HKLM; Subkey: "Software\Classes\CLSID\{{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E33
 Root: HKLM; Subkey: "Software\Classes\AppID\{{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}"; ValueType: string; ValueName: "RunAs"; ValueData: "Interactive User"; Flags: uninsdeletekey; Check: IsAdminInstallMode
 
 [Run]
-Filename: "{app}\QHFileManager.exe"; Description: "{cm:LaunchProgram,QHFileManager}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Each Arke started here says so (`--from-setup`, and 0 in `--after-update 0`): it starts itself
+; again through the desktop shell, or the programs it opens stay tied to Setup (#414).
+Filename: "{app}\QHFileManager.exe"; Parameters: "--from-setup"; Description: "{cm:LaunchProgram,QHFileManager}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; After an update Arke reopens the tabs that were open (`--after-update`; 0: the old process is
 ; already gone, there is nothing to wait for).
 Filename: "{app}\QHFileManager.exe"; Parameters: "--after-update 0"; Check: LaunchAfterUpdate; Flags: nowait runasoriginaluser
 ; Updated while Arke ran in the background with no window open: back in the background.
-Filename: "{app}\QHFileManager.exe"; Parameters: "--background"; Check: LaunchInBackground; Flags: nowait runasoriginaluser
+Filename: "{app}\QHFileManager.exe"; Parameters: "--from-setup --background"; Check: LaunchInBackground; Flags: nowait runasoriginaluser
 
 [Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6A1C2E54-7B3D-4F8E-9A21-5D0C3B7E9F12}_is1';
+  { Setup's exit code when the old version is back although the files went in. }
+  ExitPutBack = 100;
+
 var
   KeepSettings: Boolean;
+  { The program file, the name the old one gets, and the version Windows lists for it. }
+  Exe, Kept, KeptVersion: String;
+  { The new program file is in place and starts. }
+  Installed: Boolean;
+  { [Run] starts whatever QHFileManager.exe is there, the old one too. }
+  StartedByRun: Boolean;
+  { An Arke of this install mode is there already (set before anything is installed: Setup writes
+    its own entry at the end). }
+  Updating: Boolean;
 
 function HasParam(Name: String): Boolean;
 begin
   Result := Pos(Uppercase(Name), Uppercase(GetCmdTail)) > 0;
+end;
+
+{ For [Icons]: a Check names a function. }
+function IsFirstInstall: Boolean;
+begin
+  Result := not Updating;
+end;
+
+{ An update has nothing to ask on the tasks page: its only task is a shortcut, and an update makes
+  none. The page would offer the box ticked as the last install left it (#1712). }
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = wpSelectTasks) and RegKeyExists(HKA, UninstallKey);
 end;
 
 { Arke's updater passes /LAUNCH so the new version starts when the silent update is done. }
@@ -164,19 +347,89 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
-{ Ask a running QHFileManager to quit before its exe is replaced, and back up settings JSON
-  files so an update never loses user preferences. }
+{ Renames a file, trying for up to 10 s: security software may have it open for a moment. }
+function RenamePatiently(From, Target: String): Boolean;
+var
+  I: Integer;
+begin
+  for I := 1 to 20 do
+  begin
+    Result := RenameFile(From, Target);
+    if Result then
+      Break;
+    Sleep(500);
+  end;
+  Log(Format('%s to %s: %d', [ExtractFileName(From), ExtractFileName(Target), Ord(Result)]));
+end;
+
+{ Frees the name QHFileManager.exe.kept. What an update before left there is deleted, or moved aside while
+  something still runs from it; the next Arke that starts deletes those too
+  (crates/app/src/update.rs, `clean_up_old`). }
+procedure FreeKept;
+var
+  I: Integer;
+begin
+  for I := 1 to 99 do
+    DeleteFile(Kept + IntToStr(I));
+  if not FileExists(Kept) or DeleteFile(Kept) then
+    Exit;
+  for I := 1 to 99 do
+    if not FileExists(Kept + IntToStr(I)) and RenameFile(Kept, Kept + IntToStr(I)) then
+      Break;
+end;
+
+{ Puts the old program file back when there is none. Returns whether there is one now. }
+function PutOldBack: Boolean;
+begin
+  Result := FileExists(Exe) or (FileExists(Kept) and RenamePatiently(Kept, Exe));
+end;
+
+{ Deletes `Key`\command when it starts this program file, and the keys above it once they are
+  empty (an empty one hides Windows' own), up to but not including `Top`. }
+procedure HandBack(Key, Top: String);
+var
+  Command: String;
+begin
+  if not RegQueryStringValue(HKCU, Key + '\command', '', Command) then
+    Exit;
+  if Pos(Lowercase('"' + Exe + '"'), Lowercase(Command)) <> 1 then
+    Exit;
+  RegDeleteKeyIncludingSubkeys(HKCU, Key + '\command');
+  while (CompareText(Key, Top) <> 0) and RegDeleteKeyIfEmpty(HKCU, Key) do
+    Key := ExtractFileDir(Key);
+  Log('Handed back to File Explorer: ' + Key);
+end;
+
+{ No Arke is left to open folders with: File Explorer opens them again, and Win+E. What
+  `arke --restore-explorer` does, for when there is no program to run
+  (crates/core/src/folder_handler.rs). The setting and Arke's own record of what was there before
+  stay, so an Arke installed later takes folders over again. }
+procedure HandFoldersBack;
+begin
+  HandBack('Software\Classes\Folder\shell\open', 'Software\Classes\Folder');
+  HandBack('Software\Classes\Folder\shell\explore', 'Software\Classes\Folder');
+  HandBack('Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow',
+    'Software\Classes\CLSID');
+end;
+
+{ Ask a running Arke to quit. Nothing happens when none is running. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
   AppDataDir, Src: String;
 begin
   Result := '';
-  if FileExists(ExpandConstant('{app}\QHFileManager.exe')) then
+  Exe := ExpandConstant('{app}\QHFileManager.exe');
+  Kept := Exe + '.kept';
+  Updating := RegKeyExists(HKA, UninstallKey);
+  if not RegQueryStringValue(HKA, UninstallKey, 'DisplayVersion', KeptVersion) then
+    KeptVersion := '';
+  if FileExists(Exe) then
   begin
-    { Returns once QHFileManager is gone (up to 10 s); whatever is left is closed by Windows. }
-    Exec(ExpandConstant('{app}\QHFileManager.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    { Returns once Arke is gone (up to 10 s). What still runs keeps the old file. }
+    Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
+  { Settings are backed up, so an update never loses user preferences. }
   AppDataDir := ExpandConstant('{userappdata}\Arke');
   Src := AppDataDir + '\settings.json';
   if FileExists(Src) then
@@ -187,6 +440,96 @@ begin
   Src := AppDataDir + '\folder_views.json';
   if FileExists(Src) then
     CopyFile(Src, AppDataDir + '\folder_views.backup-before-install.json', False);
+end;
+
+{ The new program file is there as QHFileManager.exe.new (before [Run]): it takes the place of the old one if
+  it starts, which security software may prevent. On a first install there is nothing to lose. }
+procedure PutNewIn;
+var
+  New: String;
+  Code: Integer;
+begin
+  StartedByRun := True;
+  New := Exe + '.new';
+  if Exec(New, '--version', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0)
+    or not FileExists(Exe) and not FileExists(Kept) then
+  begin
+    if not FileExists(Exe) then
+      Installed := RenamePatiently(New, Exe)
+    else
+    begin
+      FreeKept;
+      Installed := RenamePatiently(Exe, Kept) and RenamePatiently(New, Exe);
+    end;
+  end
+  else
+    Log(Format('The new version does not start: %d', [Code]));
+  if Installed then
+    Exit;
+  PutOldBack;
+  DeleteFile(New);
+  { By hand: the last page says Arke was installed. }
+  if not WizardSilent then
+    MsgBox(SetupMessage(msgSetupAborted), mbError, MB_OK);
+end;
+
+{ What is done after a failure, with the old version back or not. }
+procedure AfterFailure(Back: Boolean);
+var
+  Code: Integer;
+  Source, Arguments: String;
+begin
+  { Arke would find the download again and put it in by itself, over and over. The file itself is
+    in use while Setup runs. }
+  Source := ExpandConstant('{srcexe}');
+  if Pos('\arke\updates\', Lowercase(Source)) > 0 then
+  begin
+    DeleteFile(Source + '.failed');
+    RenameFile(Source + '.minisig', Source + '.failed');
+  end;
+  { Windows' list of apps got the new version's number when the files went in. }
+  if Back and (KeptVersion <> '') then
+    RegWriteStringValue(HKA, UninstallKey, 'DisplayVersion', KeptVersion);
+  if not Back then
+    HandFoldersBack
+  else if not StartedByRun and WizardSilent and HasParam('/LAUNCH') then
+  begin
+    Arguments := '--after-update 0';
+    if HasParam('/BACKGROUND') then
+      Arguments := '--from-setup --background';
+    ExecAsOriginalUser(Exe, Arguments, '', SW_SHOWNORMAL, ewNoWait, Code);
+  end;
+  Log(Format('Arke was not installed. The version from before is there: %d', [Ord(Back)]));
+  if DirExists(ExpandConstant('{localappdata}\Arke')) then
+    FileCopy(ExpandConstant('{log}'), ExpandConstant('{localappdata}\Arke\setup-failed.log'), False);
+end;
+
+{ The last thing Setup does, after a failure and a cancel too. }
+procedure DeinitializeSetup;
+var
+  Back: Boolean;
+begin
+  if Exe = '' then
+    Exit;
+  { Looked at again: the new one may be gone by now, before or after [Run] tried to start it. }
+  if not FileExists(Exe) then
+  begin
+    Installed := False;
+    StartedByRun := False;
+  end;
+  Back := PutOldBack;
+  { Stays while something still runs from it. }
+  if Installed and Back then
+    DeleteFile(Kept);
+  if not Installed or not Back then
+    AfterFailure(Back);
+end;
+
+function GetCustomSetupExitCode: Integer;
+begin
+  Result := 0;
+  if not Installed or not FileExists(Exe) then
+    Result := ExitPutBack;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -217,5 +560,12 @@ begin
         Break;
       Sleep(500);
     end;
+  end;
+  { There was no QHFileManager.exe to undo it (#1723): folders would stay with a program that is gone. }
+  if CurUninstallStep = usPostUninstall then
+  begin
+    Exe := ExpandConstant('{app}\QHFileManager.exe');
+    if not FileExists(Exe) then
+      HandFoldersBack;
   end;
 end;

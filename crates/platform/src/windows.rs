@@ -5,18 +5,22 @@
 pub mod app_id;
 pub(crate) mod bin_evict;
 pub(crate) mod bin_usage;
+pub mod bitlocker;
 pub mod cloud;
 pub mod devnotify;
+pub mod diagnostics;
 pub mod dll;
 pub mod dragimage;
 pub mod e_hook;
 pub mod eject;
 pub mod elevation;
+pub(crate) mod env_sync;
 pub mod external_pipe;
 pub mod fast_copy;
 pub(crate) mod fast_move;
 pub mod fast_recycle;
 pub mod fileops;
+pub mod folder_access;
 pub mod folder_visit;
 pub mod hotkey;
 pub mod http;
@@ -30,6 +34,7 @@ pub mod menu_parts;
 pub mod net;
 pub mod open_together;
 pub mod open_with;
+pub mod open_with_launcher;
 pub mod openinfolder;
 pub mod optical;
 pub mod packaged;
@@ -43,15 +48,20 @@ pub mod quick_access;
 pub mod recycle;
 pub mod redirection_guard;
 pub mod registry;
+pub mod share;
 pub mod shell_drop;
 pub mod shell_new;
 pub mod shell_notify;
+pub(crate) mod stuck_io;
+pub mod system_report;
 pub mod takeover;
+pub mod taskbar_progress;
 pub mod text;
 pub mod to_explorer;
 pub mod tray;
 pub mod video;
 pub mod viewsite;
+pub mod virtual_desktop;
 pub mod virtual_drop;
 
 use std::os::windows::ffi::OsStrExt;
@@ -72,6 +82,8 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::core::PCWSTR;
 
+use crate::locale::display_locale_for;
+pub use crate::locale::text_locale;
 use crate::types::WindowRef;
 
 /// `GetDriveTypeW`: a fixed disk.
@@ -79,11 +91,7 @@ const DRIVE_FIXED: u32 = 3;
 
 /// Lowers this thread's I/O, CPU and memory priority so index builds don't compete for the disk.
 pub fn lower_io_priority() {
-    use windows::Win32::System::Threading::{
-        SetThreadInformation, THREAD_POWER_THROTTLING_CURRENT_VERSION,
-        THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE,
-        THREAD_PRIORITY_LOWEST, ThreadPowerThrottling,
-    };
+    use windows::Win32::System::Threading::THREAD_PRIORITY_LOWEST;
     // Background mode lowers I/O and memory priority only, so CPU is lowered separately; EcoQoS
     // keeps the thread on efficiency cores. Each is a hint: the index builds either way.
     // SAFETY: GetCurrentThread returns a pseudo handle that needs no closing.
@@ -96,22 +104,49 @@ pub fn lower_io_priority() {
     if let Err(err) = unsafe { SetThreadPriority(thread, THREAD_PRIORITY_LOWEST) } {
         log::debug!("could not lower CPU priority: {err}");
     }
+    if let Err(err) = set_thread_ecoqos(true) {
+        log::debug!("could not turn on EcoQoS: {err}");
+    }
+}
+
+/// Takes this thread out of EcoQoS, which the whole process is in while Arke waits in the
+/// background (`process::set_background_priority`): for a thread that other programs wait on, which
+/// sleeps until they ask and must answer at once then. A hint; `who` names the thread in the log
+/// line when Windows turns it down.
+pub(crate) fn opt_out_of_ecoqos(who: &str) {
+    if let Err(err) = set_thread_ecoqos(false) {
+        log::debug!("{who}: could not opt out of EcoQoS: {err}");
+    }
+}
+
+/// This thread in EcoQoS (`on`), or explicitly not, whatever the process asks for: the control bit
+/// set, with the state bit set or clear.
+fn set_thread_ecoqos(on: bool) -> windows::core::Result<()> {
+    use windows::Win32::System::Threading::{
+        SetThreadInformation, THREAD_POWER_THROTTLING_CURRENT_VERSION,
+        THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE,
+        ThreadPowerThrottling,
+    };
     let state = THREAD_POWER_THROTTLING_STATE {
         Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
         ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
-        StateMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: if on {
+            THREAD_POWER_THROTTLING_EXECUTION_SPEED
+        } else {
+            0
+        },
     };
-    // SAFETY: as above; state is a valid THREAD_POWER_THROTTLING_STATE of the size passed.
-    let throttled = unsafe {
+    // SAFETY: a pseudo handle for this thread, which needs no closing.
+    let me = unsafe { GetCurrentThread() };
+    // SAFETY: only this thread changes; state is a valid THREAD_POWER_THROTTLING_STATE of the
+    // size passed.
+    unsafe {
         SetThreadInformation(
-            thread,
+            me,
             ThreadPowerThrottling,
             (&raw const state).cast(),
             u32::try_from(size_of::<THREAD_POWER_THROTTLING_STATE>()).unwrap_or(12),
         )
-    };
-    if let Err(err) = throttled {
-        log::debug!("could not turn on EcoQoS: {err}");
     }
 }
 
@@ -223,6 +258,44 @@ pub fn animations_enabled() -> bool {
         )
     };
     asked.is_err() || on.as_bool()
+}
+
+/// Whether Windows moves the pointer to a dialog's default button as it opens (Control Panel >
+/// Mouse > Pointer Options > "Automatically move pointer to the default button in a dialog box";
+/// `SPI_GETSNAPTODEFBUTTON`). Off if the query fails. Reads one system parameter, fine on the UI
+/// thread; ask it each time, the user can change it while Arke runs.
+pub fn snap_to_default_button() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETSNAPTODEFBUTTON, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    };
+    let mut on = windows::core::BOOL::from(false);
+    // SAFETY: on is a correctly sized out param.
+    let asked = unsafe {
+        SystemParametersInfoW(
+            SPI_GETSNAPTODEFBUTTON,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    asked.is_ok() && on.as_bool()
+}
+
+/// Puts the pointer at (`x`, `y`) on the screen, in physical pixels. A failure (a locked desktop)
+/// is ignored: the pointer just stays where it is.
+pub fn move_cursor_to(x: i32, y: i32) {
+    // SAFETY: no pointers; the call only moves the cursor.
+    let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::SetCursorPos(x, y) };
+}
+
+/// Plays Windows' default sound ("Default Beep" in the sound scheme), as lists do for a key that
+/// matches nothing. Windows queues it and returns at once, so it is fine on the UI thread; a
+/// failure (no sound device) is silence, as everywhere else.
+pub fn beep() {
+    use windows::Win32::System::Diagnostics::Debug::MessageBeep;
+    use windows::Win32::UI::WindowsAndMessaging::MB_OK;
+    // SAFETY: no pointers; the call only queues a sound.
+    let _ = unsafe { MessageBeep(MB_OK) };
 }
 
 /// The system double-click time (Settings > Bluetooth & devices > Mouse); 500 ms by default.
@@ -447,11 +520,8 @@ pub fn supports_mica() -> bool {
     status.is_ok() && info.dwMajorVersion >= 10 && info.dwBuildNumber >= 22000
 }
 
-/// UI language: `ARKE_LANG` wins, otherwise Windows' display language. Traditional Chinese locales
-/// (TW, HK, MO, Hant) map to zh-TW, other Chinese ones (CN, SG, Hans, plain zh) to zh-CN,
-/// Japanese, German, Spanish and Portuguese ones to ja, de, es and pt-BR, Russian, French and
-/// Korean ones to ru, fr and ko, Vietnamese
-/// ones to vi, everything else to English.
+/// UI language: `ARKE_LANG` wins, otherwise Windows' display language, as one of the languages of
+/// `arke_lang` (`locale::display_locale_for`), English for any other.
 pub fn ui_locale() -> String {
     if let Ok(lang) = std::env::var("ARKE_LANG") {
         return lang;
@@ -477,28 +547,6 @@ pub fn user_locale_name() -> String {
         .map_or_default(|n| String::from_utf16_lossy(&buf[..n - 1]))
 }
 
-/// Locale text is laid out in for UI language `ui` on a system whose user locale is `system`
-/// (as [`user_locale_name`] reports it), or `None` to keep the system's.
-///
-/// DirectWrite picks the font for characters the UI font lacks by this locale, and Han characters
-/// shared by Chinese, Japanese and Korean take its shapes (U+7F29 in 「压缩」 is drawn
-/// Traditional under `zh-TW`). A CJK UI language sets its own locale unless the system's is
-/// already of that language and script, which keeps its region (`zh-HK` for a Traditional UI on
-/// a Hong Kong system). Other UI languages keep the system's: the file names on it are most
-/// likely written in its language.
-pub fn text_locale(ui: &str, system: &str) -> Option<&'static str> {
-    let lower = system.to_ascii_lowercase();
-    let (own, same) = match ui {
-        "zh-TW" => ("zh-TW", locale_for(system) == "zh-TW"),
-        // A bare `zh` names no script, so it doesn't count as Simplified here.
-        "zh-CN" => ("zh-CN", locale_for(system) == "zh-CN" && lower != "zh"),
-        "ja" => ("ja-JP", is_language(&lower, "ja")),
-        "ko" => ("ko-KR", is_language(&lower, "ko")),
-        _ => return None,
-    };
-    (!same).then_some(own)
-}
-
 /// The language Windows shows its own texts in (File Explorer's type names), as one of Arke's
 /// locales; `None` when Arke has no translation for it. Not the regional format
 /// ([`user_locale_name`]).
@@ -510,12 +558,6 @@ pub fn system_display_locale() -> Option<&'static str> {
     let len = unsafe { LCIDToLocaleName(lcid, Some(&mut buf), 0) };
     let len = usize::try_from(len).ok().filter(|&n| n > 0)?;
     display_locale_for(&String::from_utf16_lossy(&buf[..len - 1]))
-}
-
-/// [`locale_for`], but `None` for a language Arke has no locale for (it would read as English).
-fn display_locale_for(name: &str) -> Option<&'static str> {
-    let locale = locale_for(name);
-    (locale != "en" || is_language(&name.to_ascii_lowercase(), "en")).then_some(locale)
 }
 
 /// The temp folder under its long name. Some machines (CI runners) report it as 8.3 short names
@@ -549,48 +591,6 @@ pub fn long_tempdir(prefix: &str) -> tempfile::TempDir {
         .unwrap()
 }
 
-fn locale_for(system: &str) -> &'static str {
-    let lower = system.to_ascii_lowercase();
-    // Traditional first: "zh-Hant-CN" style names would otherwise look Simplified.
-    if lower.starts_with("zh-tw")
-        || lower.starts_with("zh-hk")
-        || lower.starts_with("zh-mo")
-        || lower.contains("hant")
-    {
-        "zh-TW"
-    } else if lower == "zh" || lower.starts_with("zh-") || lower.starts_with("zh_") {
-        // zh-CN, zh-SG, zh-Hans-*, and plain zh default to Simplified.
-        "zh-CN"
-    } else if is_language(&lower, "ja") {
-        "ja"
-    } else if is_language(&lower, "de") {
-        "de"
-    } else if is_language(&lower, "es") {
-        "es"
-    } else if is_language(&lower, "pt") {
-        // Portugal's Portuguese reads Brazilian text far better than English.
-        "pt-BR"
-    } else if is_language(&lower, "ru") {
-        "ru"
-    } else if is_language(&lower, "fr") {
-        // fr-CA, fr-BE, fr-CH and the other regions read the same French.
-        "fr"
-    } else if is_language(&lower, "ko") {
-        "ko"
-    } else if is_language(&lower, "vi") {
-        "vi"
-    } else {
-        "en"
-    }
-}
-
-/// Whether the lower-case locale name is `code` itself or one of its regions (`de`, `de-AT`).
-fn is_language(lower: &str, code: &str) -> bool {
-    lower
-        .strip_prefix(code)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', '_']))
-}
-
 /// The device behind a drive letter (`\Device\Floppy0`, `\Device\HarddiskVolume3`...), from the
 /// DOS device table only: no drive is touched. A `subst` drive maps to `\??\` plus its folder.
 pub fn dos_device(letter: char) -> Option<String> {
@@ -611,7 +611,58 @@ pub fn listed_drives() -> u32 {
     // SAFETY: no arguments; reads the current drive letter bitmask.
     let drives = unsafe { GetLogicalDrives() };
     // SAFETY: plain query; the shell reads the policy, the machine's before the user's.
-    drives & !unsafe { SHRestricted(REST_NODRIVES) }
+    let shown = drives & !unsafe { SHRestricted(REST_NODRIVES) };
+    with_a_root(
+        shown,
+        |letter| {
+            let w = wide(format!("{letter}:\\"));
+            // SAFETY: w is a NUL-terminated "X:\" wide string; reads the recorded drive type only.
+            unsafe { GetDriveTypeW(PCWSTR(w.as_ptr())) }
+        },
+        net::remembered_unconnected,
+    )
+}
+
+/// `GetDriveTypeW`: the type can't be determined.
+const DRIVE_UNKNOWN: u32 = 0;
+/// `GetDriveTypeW`: the letter has no root directory (a leftover of a drive that is gone).
+const DRIVE_NO_ROOT_DIR: u32 = 1;
+
+/// `mask` (a bit per letter) without the letters whose drive type says there is nothing behind
+/// them: a program that provides drives can leave a letter assigned when its drive goes, which
+/// File Explorer doesn't list and which can't be opened. `drive_type` gives a letter's
+/// `GetDriveTypeW` number. A mapped drive Windows remembers but hasn't connected (`remembered`,
+/// whatever its network provider) has no root either, and stays: File Explorer lists it with a red
+/// cross, and opening it reconnects it.
+fn with_a_root(
+    mask: u32,
+    drive_type: impl Fn(char) -> u32,
+    remembered: impl Fn(char) -> bool,
+) -> u32 {
+    (0..26u8)
+        .filter(|i| mask & (1 << i) != 0)
+        .filter(|i| {
+            let letter = char::from(b'A' + i);
+            !matches!(drive_type(letter), DRIVE_UNKNOWN | DRIVE_NO_ROOT_DIR) || remembered(letter)
+        })
+        .fold(0u32, |kept, i| kept | (1u32 << i))
+}
+
+/// The drives to list ([`listed_drives`]), each root (`C:\`) with its `GetDriveTypeW` number: what
+/// Windows records about them, no disk access. `None` when Windows lists none (it can't say).
+pub fn drives_now() -> Option<Vec<(PathBuf, u32)>> {
+    let mask = listed_drives();
+    let drives: Vec<(PathBuf, u32)> = (0..26u8)
+        .filter(|i| mask & (1 << i) != 0)
+        .map(|i| {
+            let root = format!("{}:\\", char::from(b'A' + i));
+            let w = wide(&root);
+            // SAFETY: w is a NUL-terminated "X:\" wide string; reads the recorded drive type only.
+            let kind = unsafe { GetDriveTypeW(PCWSTR(w.as_ptr())) };
+            (PathBuf::from(root), kind)
+        })
+        .collect();
+    (!drives.is_empty()).then_some(drives)
 }
 
 /// Fixed drive roots (`C:\`). Only asks for the drive type, no disk access; fine on the UI thread.
@@ -647,13 +698,11 @@ pub fn network_drive_roots() -> Vec<PathBuf> {
 /// Whether a path is on the network (`\\server\share\…` or a mapped drive). Uses the path and the
 /// drive type Windows records, no network access.
 pub fn is_network_path(path: &Path) -> bool {
-    let text = path.to_string_lossy();
-    if text.starts_with(r"\\") && !text.starts_with(r"\\?\") && !text.starts_with(r"\\.\") {
-        return true;
-    }
-    path.components().next().is_some_and(|first| {
-        let root = PathBuf::from(format!("{}\\", first.as_os_str().to_string_lossy()));
-        network_drive_roots().contains(&root)
+    arke_core::path::is_network_with(path, |letter| {
+        let root = format!("{letter}:\\");
+        let w = wide(&root);
+        // SAFETY: w is a NUL-terminated "X:\" wide string; reads the recorded drive type only.
+        (unsafe { GetDriveTypeW(PCWSTR(w.as_ptr())) }) == 4
     })
 }
 
@@ -862,102 +911,40 @@ pub fn reg_value_names(root: windows::Win32::System::Registry::HKEY, key: &str) 
 }
 
 #[cfg(test)]
-mod locale_tests {
-    use super::{display_locale_for, locale_for, text_locale};
+mod drive_letter_tests {
+    use super::*;
 
     #[test]
-    fn display_language_without_a_translation_is_none() {
-        assert_eq!(display_locale_for("en-US"), Some("en"));
-        assert_eq!(display_locale_for("zh-TW"), Some("zh-TW"));
-        assert_eq!(display_locale_for("fr-FR"), Some("fr"));
-        assert_eq!(display_locale_for("it-IT"), None);
-    }
-
-    /// A CJK UI language lays text out in its own locale, unless the system's is already of that
-    /// language and script; other UI languages keep the system's.
-    #[test]
-    fn maps_ui_languages_to_text_locales() {
-        for system in ["en-US", "zh-CN", "ja-JP", "ko-KR", "de-DE", ""] {
-            assert_eq!(text_locale("zh-TW", system), Some("zh-TW"), "{system}");
-        }
-        for system in ["en-US", "zh-TW", "zh-HK", "ja-JP", "ko-KR", "zh", ""] {
-            assert_eq!(text_locale("zh-CN", system), Some("zh-CN"), "{system}");
-        }
-        for system in ["en-US", "zh-TW", "zh-CN", "ko-KR", "jav"] {
-            assert_eq!(text_locale("ja", system), Some("ja-JP"), "{system}");
-        }
-        for system in ["en-US", "zh-TW", "zh-CN", "ja-JP", "kok-IN"] {
-            assert_eq!(text_locale("ko", system), Some("ko-KR"), "{system}");
-        }
-        // The system's own region stays (Hong Kong, Macao, Singapore glyph conventions).
-        for (ui, system) in [
-            ("zh-TW", "zh-TW"),
-            ("zh-TW", "zh-HK"),
-            ("zh-TW", "zh-MO"),
-            ("zh-TW", "zh-Hant-TW"),
-            ("zh-CN", "zh-CN"),
-            ("zh-CN", "zh-SG"),
-            ("zh-CN", "zh-Hans-HK"),
-            ("ja", "ja-JP"),
-            ("ja", "JA"),
-            ("ko", "ko-KR"),
-        ] {
-            assert_eq!(text_locale(ui, system), None, "{ui} on {system}");
-        }
-        for ui in ["en", "de", "es", "pt-BR", "ru", "fr", ""] {
-            for system in ["en-US", "zh-TW", "zh-CN", "ja-JP", "ko-KR"] {
-                assert_eq!(text_locale(ui, system), None, "{ui} on {system}");
-            }
-        }
+    fn a_letter_with_nothing_behind_it_is_not_listed() {
+        let kinds = |letter: char| match letter {
+            'C' | 'D' => DRIVE_FIXED,
+            'E' => 5,
+            'G' => DRIVE_NO_ROOT_DIR,
+            _ => DRIVE_UNKNOWN,
+        };
+        let mask = (1 << 2) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7);
+        let none_remembered = |_: char| false;
+        assert_eq!(
+            with_a_root(mask, kinds, none_remembered),
+            (1 << 2) | (1 << 3) | (1 << 4)
+        );
+        assert_eq!(with_a_root(0, kinds, none_remembered), 0);
     }
 
     #[test]
-    fn maps_system_locales_to_ui_languages() {
-        for tw in [
-            "zh-TW",
-            "zh-HK",
-            "zh-MO",
-            "zh-Hant",
-            "zh-Hant-TW",
-            "zh-Hant-CN",
-        ] {
-            assert_eq!(locale_for(tw), "zh-TW", "{tw}");
-        }
-        for cn in [
-            "zh-CN",
-            "zh-SG",
-            "zh-Hans",
-            "zh-Hans-CN",
-            "zh-Hans-HK",
-            "zh",
-            "ZH-cn",
-        ] {
-            assert_eq!(locale_for(cn), "zh-CN", "{cn}");
-        }
-        for (system, ui) in [
-            ("ja-JP", "ja"),
-            ("de-DE", "de"),
-            ("de-AT", "de"),
-            ("es-ES", "es"),
-            ("es-MX", "es"),
-            ("pt-BR", "pt-BR"),
-            ("pt-PT", "pt-BR"),
-            ("DE", "de"),
-            ("ru-RU", "ru"),
-            ("ru", "ru"),
-            ("ru-UA", "ru"),
-            ("fr-FR", "fr"),
-            ("fr-CA", "fr"),
-            ("fr-BE", "fr"),
-            ("fr-CH", "fr"),
-            ("FR", "fr"),
-            ("ko-KR", "ko"),
-            ("ko", "ko"),
-        ] {
-            assert_eq!(locale_for(system), ui, "{system}");
-        }
-        for en in ["en-US", "", "zhx", "dex", "jav", "frx", "rus", "kok-IN"] {
-            assert_eq!(locale_for(en), "en", "{en}");
-        }
+    fn a_remembered_unconnected_mapped_drive_is_listed_whatever_its_provider() {
+        let kinds = |letter: char| match letter {
+            'C' => DRIVE_FIXED,
+            'G' => DRIVE_NO_ROOT_DIR,
+            _ => DRIVE_UNKNOWN,
+        };
+        // G: and H: are remembered mappings (one SMB, one from another provider); I: is a letter
+        // left behind with no mapping.
+        let remembered = |letter: char| matches!(letter, 'G' | 'H');
+        let mask = (1 << 2) | (1 << 6) | (1 << 7) | (1 << 8);
+        assert_eq!(
+            with_a_root(mask, kinds, remembered),
+            (1 << 2) | (1 << 6) | (1 << 7)
+        );
     }
 }

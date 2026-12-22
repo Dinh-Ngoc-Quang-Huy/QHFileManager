@@ -8,6 +8,7 @@ use gpui::{App, ClickEvent, SharedString, Window, WindowControlArea, div, prelud
 use super::super::toolbar::ToolbarStop as _;
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
+use crate::chrome::ChromeExt as _;
 use crate::theme;
 use crate::workspace::TooltipBelowExt as _;
 
@@ -18,6 +19,40 @@ pub(in crate::explorer) fn vertical_divider() -> impl IntoElement {
         .mx(theme::s_4())
         .flex_none()
         .bg(theme::line())
+}
+
+/// One segment of the view switcher's segmented toggle: a folder's, and the Recycle Bin's
+/// (#1042).
+pub(crate) fn view_segment(
+    id: &'static str,
+    icon: Icon,
+    active: bool,
+    tip: impl std::fmt::Display,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .w(crate::theme::scaled_px(28.))
+        .h(super::super::viewopts::segment_h())
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .map(|d| crate::components::segment(d, active, theme::text_subtle()))
+        .toolbar_button(id, on_click)
+        .child(
+            svg()
+                .path(icon.path())
+                .size(theme::icon())
+                .text_color(if active {
+                    theme::text()
+                } else {
+                    theme::text_subtle()
+                }),
+        )
+        .a11y_lazy(gpui::Role::RadioButton, || tip.to_string())
+        .aria_toggled(crate::a11y::toggled(active))
+        .tooltip_below(tip.to_string())
 }
 
 /// Top bar icon button: no background until hover.
@@ -99,8 +134,8 @@ fn ghost_button_inked(
 }
 
 /// Window buttons styled like the other icon buttons (rounded, same stroke), not imitating Windows.
-/// Clicks are still handled by the system (`WindowControlArea`), so maximize gets the Windows 11
-/// snap layouts menu. Maximized, they also take the screen edge above them and Close the corner
+/// On Windows clicks are still handled by the system (`WindowControlArea`), so maximize gets the
+/// Windows 11 snap layouts menu; elsewhere `chrome::ChromeExt::caption_area` handles them. Maximized, they also take the screen edge above them and Close the corner
 /// (`caption.rs`).
 pub(crate) fn caption_buttons(window: &Window) -> impl IntoElement {
     caption_group(window).pl(theme::s_8())
@@ -138,7 +173,7 @@ pub(in crate::explorer) fn caption_group(window: &Window) -> gpui::Div {
             .items_center()
             .justify_center()
             .rounded(theme::r_8())
-            .window_control_area(area)
+            .caption_area(area)
             .when(!close, |d| d.hover(|s| s.bg(theme::wash_strong())))
             .when(close, |d| d.hover(|s| s.bg(theme::danger())))
             .child(crate::caption::edge_hit(area, close, gap))

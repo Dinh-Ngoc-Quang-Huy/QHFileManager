@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, App, Context, MouseButton, Window, prelude::*, px};
 
-use super::{Workspace, menuprefs, pindrop};
+use super::{Workspace, pindrop};
 use crate::explorer::Explorer;
 
 impl Workspace {
@@ -41,12 +41,24 @@ impl Workspace {
                         let size = window.viewport_size();
                         // Over another program's window on top of Arke (a launcher toolbar, an
                         // always-on-top window) counts as outside: the drop is for it (#128).
-                        let inside = e.position.x >= px(0.)
+                        let in_view = e.position.x >= px(0.)
                             && e.position.y >= px(0.)
                             && e.position.x < size.width
-                            && e.position.y < size.height
-                            && !moved.covered_at_cursor(Explorer::owner_from(window));
+                            && e.position.y < size.height;
+                        let inside =
+                            in_view && !moved.covered_at_cursor(Explorer::owner_from(window));
                         if !inside {
+                            if cx.has_global::<crate::explorer::PendingDragOut>() {
+                                log::info!(
+                                    "drag out: handing over at {:?} ({})",
+                                    e.position,
+                                    if in_view {
+                                        "covered"
+                                    } else {
+                                        "left the window"
+                                    }
+                                );
+                            }
                             hand_drag_to_windows(&moved, window, cx, false);
                         }
                     });
@@ -143,10 +155,10 @@ impl Workspace {
                 .update(cx, |s, _| s.favorite_drag.pin_dragging = false);
             self.tab_drag.tab = None;
             self.tab_drag.tabs_origin = None;
-            menuprefs::forget_reorder();
             self.close_tab_ghost(cx);
             self.sidebar.update(cx, |s, _| s.favorite_drag.end_tile());
             pindrop::clear(cx);
+            crate::explorer::forget_shortcuts(cx);
         }
     }
 
@@ -156,7 +168,6 @@ impl Workspace {
     pub(super) fn cancel_reorders(&mut self, cx: &mut Context<Self>) {
         self.restore_tabs_origin(cx);
         self.cancel_home_card_drags(cx);
-        menuprefs::cancel_reorder(cx);
         self.cancel_layout_drag(cx);
     }
 }
@@ -192,6 +203,16 @@ fn hand_drag_to_windows(
         return;
     }
     let pending = cx.remove_global::<PendingDragOut>();
+    // Items of an archive whose password isn't known: said once, and the drag stays in Arke.
+    if let Some(path) = pending.locked.clone() {
+        window.defer(cx, move |window, cx| {
+            if let Some(Some(workspace)) = window.root::<Workspace>() {
+                let pane = workspace.read(cx).active_view().clone();
+                pane.update(cx, |pane, cx| pane.want_password(path, cx));
+            }
+        });
+        return;
+    }
     // The page lists the bin again once the drag is over: what was let go on a folder is gone.
     let bin_page = pending.recycled.as_ref().map(|r| r.page.clone());
     // What the program it ends in may do with the files: the drop policy's answer for a drag
@@ -219,14 +240,42 @@ fn hand_drag_to_windows(
                 None => Ok(crate::shell::DragOutEnd::Finished),
             },
             (None, Some(items)) => {
-                shell.drag_out_remote(items, pending.image.as_ref(), after_lost_press)
+                let (copies, told) = flume::unbounded();
+                let subject = items
+                    .sources
+                    .first()
+                    .and_then(|path| path.file_name())
+                    .map(|name| (name.to_string_lossy().into_owned(), items.sources.len()));
+                let _ = cx.update_window(handle, |root, _, cx| {
+                    if let Ok(workspace) = root.downcast::<Workspace>() {
+                        let pane = workspace.read(cx).active_view().clone();
+                        pane.update(cx, |_, cx| Explorer::follow_drop_copies(subject, told, cx));
+                    }
+                });
+                shell.drag_out_remote(items, pending.image.as_ref(), after_lost_press, &copies)
             }
-            (None, None) => shell.drag_out(
-                &pending.paths,
-                offers,
-                pending.image.as_ref(),
-                after_lost_press,
-            ),
+            (None, None) => {
+                // Where the system's drag runs in the window's own event loop (Linux), it is
+                // started here and ends later; elsewhere `drag_out` runs it to its end.
+                let started = cx
+                    .update_window(handle, |_, window, cx| {
+                        shell.start_drag_out(&pending.paths, offers, after_lost_press, window, cx)
+                    })
+                    .ok()
+                    .flatten();
+                match started {
+                    Some(end) => Ok(end
+                        .recv_async()
+                        .await
+                        .unwrap_or(crate::shell::DragOutEnd::Finished)),
+                    None => shell.drag_out(
+                        &pending.paths,
+                        offers,
+                        pending.image.as_ref(),
+                        after_lost_press,
+                    ),
+                }
+            }
         };
         if let Err(err) = &end {
             log::warn!("drag out to another program failed: {err}");

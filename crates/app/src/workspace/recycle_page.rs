@@ -43,6 +43,9 @@ impl Workspace {
         if self.go_to_page(existing.as_ref(), window, cx) {
             return;
         }
+        // A pinned tab keeps what it shows: the bin gets a tab of its own, as Home and a folder do
+        // (#1558).
+        let new_tab = self.needs_own_tab(new_tab, cx);
         if new_tab {
             self.open_page_tab(window, cx);
         } else {
@@ -116,6 +119,12 @@ impl Workspace {
     pub(super) fn recycle_focus(&self, cx: &App) -> Option<gpui::FocusHandle> {
         use gpui::Focusable as _;
         self.pages.recycle.as_ref().map(|p| p.view.focus_handle(cx))
+    }
+
+    /// Whether the page has notices of its own up.
+    pub(super) fn recycle_has_toasts(&self, cx: &App) -> bool {
+        let page = self.pages.recycle.as_ref();
+        page.is_some_and(|p| p.view.read(cx).has_toasts(cx))
     }
 
     pub(super) fn close_recycle(&mut self, window: &mut Window, cx: &mut Context<Self>) {

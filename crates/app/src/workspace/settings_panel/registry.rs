@@ -18,7 +18,7 @@ use super::{
     search, search_page, shortcuts, sorting, startup, tabs_sidebar,
 };
 use crate::assets::Icon;
-use crate::settings::Settings;
+use crate::settings::{HomePart, Settings};
 use crate::theme;
 
 use GroupId as G;
@@ -138,6 +138,7 @@ pub(super) enum GroupId {
     Network,
     Ranking,
     Menu,
+    OpenWith,
     Keys,
     IntegrationNote,
     WindowsShell,
@@ -152,8 +153,8 @@ pub(super) enum GroupId {
 pub(super) enum Look {
     /// Its rows in one box with hairlines between them, under its heading.
     Boxed,
-    /// Its rows as they are, one under the other: a page that draws its own boxes (the context
-    /// menu, the shortcuts), a header, a note.
+    /// Its rows as they are, one under the other: one that draws its own boxes (the "Open with"
+    /// programs, the shortcuts), a header, a note.
     Bare,
 }
 
@@ -294,19 +295,26 @@ pub(super) static GROUPS: &[GroupDef] = &[
     )
     .note("settings.search_network_desc")
     .needs(global_search_on),
+    // Not behind "Search this PC": the history is kept, and can be turned off, whether or not
+    // the whole-PC search is on (#977).
     GroupDef::boxed(
         GroupId::Ranking,
         PageId::Search,
         Some("settings.search_ranking"),
-    )
-    .needs(global_search_on),
-    GroupDef::bare(GroupId::Menu, PageId::ContextMenu),
+    ),
+    GroupDef::boxed(GroupId::Menu, PageId::ContextMenu, None),
+    GroupDef::bare(GroupId::OpenWith, PageId::ContextMenu),
     GroupDef::bare(GroupId::Keys, PageId::Shortcuts),
     GroupDef::bare(GroupId::IntegrationNote, PageId::Integration),
     GroupDef::boxed(
         GroupId::WindowsShell,
         PageId::Integration,
-        Some("settings.group_windows_shell"),
+        // Opening folders and the application menu: Windows' there, the desktop's on Linux.
+        Some(if cfg!(windows) {
+            "settings.group_windows_shell"
+        } else {
+            "settings.group_desktop_linux"
+        }),
     ),
     GroupDef::boxed(
         GroupId::Programs,
@@ -366,7 +374,8 @@ pub(super) struct Row {
     pub(super) sub: bool,
     /// Its name (a locale key), for the resets' words.
     pub(super) title: &'static str,
-    /// More words the search finds it by, besides its name and second line.
+    /// More words the search finds it by, besides its name and second line; one that is a locale
+    /// key (`settings.…`) stands for its words in the UI language.
     pub(super) keywords: &'static [&'static str],
     pub(super) holds: Holds,
     /// Changes Windows itself (registry, shortcuts, what runs at sign-in): "Reset all" leaves it
@@ -457,6 +466,18 @@ macro_rules! on_off {
     };
 }
 
+/// A part of Home that can be taken off it (#1551): compared with the default and put back on its
+/// own, by the user's own choice (`Settings::home_own_hidden`), whatever the sidebar hides.
+macro_rules! home_part {
+    ($part:expr) => {
+        Holds::Value(Value {
+            differs: |s, d| s.home_own_hidden($part) != d.home_own_hidden($part),
+            copy: |to, from| to.set_home_own_hidden($part, from.home_own_hidden($part)),
+            words: |s| on_off(!s.home_own_hidden($part)),
+        })
+    };
+}
+
 /// "On" or "Off".
 pub(super) fn on_off(on: bool) -> Cow<'static, str> {
     if on {
@@ -510,7 +531,7 @@ pub(super) static ROWS: &[Row] = &[
     Row::new(
         (P::General, G::Startup, 10),
         "autostart",
-        "settings.autostart",
+        startup::AUTOSTART_TITLE,
         startup::autostart,
     )
     .windows()
@@ -743,6 +764,7 @@ pub(super) static ROWS: &[Row] = &[
         files::network_thumbnails,
     )
     .sub()
+    .words(&["settings.network_thumbnails_words"])
     .holds(on_off!(network_thumbnails)),
     Row::new(
         (P::Browsing, G::Shown, 70),
@@ -823,24 +845,32 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&[
         "details",
+        "list",
         "icons",
         "columns",
-        "extra large",
-        "medium",
-        "small",
+        "photos",
+        "icon size",
+        "picture size",
     ])
     .holds(Holds::Value(Value {
-        // The size only counts with icons: Details leaves it where it was.
-        differs: |s, d| sorting::DefaultView::of(s) != sorting::DefaultView::of(d),
+        // The size only counts with icons and photos: Details leaves it where it was.
+        differs: |s, d| {
+            let view = sorting::DefaultView::of(s);
+            view != sorting::DefaultView::of(d)
+                || (view.sized() && s.default_icon_size != d.default_icon_size)
+        },
         copy: |to, from| {
             to.default_view = from.default_view;
             to.default_icon_size = from.default_icon_size;
         },
         words: |s| {
-            label_of(
-                &sorting::default_view_options(),
-                &sorting::DefaultView::of(s),
-            )
+            let view = sorting::DefaultView::of(s);
+            let words = label_of(&sorting::default_view_options(), &view);
+            if view.sized() {
+                Cow::Owned(format!("{words}, {}", sorting::default_size_label(s)))
+            } else {
+                words
+            }
         },
     })),
     Row::new(
@@ -943,12 +973,41 @@ pub(super) static ROWS: &[Row] = &[
         &s.decimal_sizes
     ))),
     Row::new(
+        (P::Browsing, G::Details, 35),
+        "kb-sizes",
+        "settings.kb_sizes",
+        sorting::kb_sizes,
+    )
+    .words(&["kb", "kilobytes", "explorer"])
+    .holds(on_off!(kb_sizes)),
+    Row::new(
         (P::Browsing, G::Details, 40),
         "group-rows",
         "settings.group_rows",
         sorting::group_rows,
     )
-    .holds(on_off!(group_rows)),
+    .holds(Holds::Value(Value {
+        // The column only counts while grouped; Off leaves it where it was.
+        differs: |s, d| {
+            sorting::group_pick_of(s) != sorting::group_pick_of(d)
+                || s.group_folders_own != d.group_folders_own
+        },
+        copy: |to, from| {
+            to.group_rows = from.group_rows;
+            to.group_by = from.group_by;
+            to.group_folders_own = from.group_folders_own;
+        },
+        words: |s| {
+            let mut words = label_of(&sorting::group_options(), &sorting::group_pick_of(s));
+            if s.group_folders_own {
+                words = Cow::Owned(format!(
+                    "{words}, {}",
+                    crate::explorer::GroupPick::FoldersOwn.label()
+                ));
+            }
+            words
+        },
+    })),
     Row::new(
         (P::Browsing, G::Details, 45),
         "downloads-by-date",
@@ -977,8 +1036,18 @@ pub(super) static ROWS: &[Row] = &[
         &tabs_sidebar::tab_layout_options(),
         &s.tab_layout
     ))),
+    // On the Tabs card (#471).
     Row::new(
         (P::TabsWindows, G::Tabs, 15),
+        "double-click-closes-tab",
+        "settings.double_click_closes_tab",
+        tabs_sidebar::tab_double_click,
+    )
+    .sub()
+    .words(&["close", "double click"])
+    .holds(on_off!(double_click_closes_tab)),
+    Row::new(
+        (P::TabsWindows, G::Tabs, 16),
         "dual-pane",
         "settings.dual_pane",
         tabs_sidebar::dual_pane,
@@ -986,7 +1055,7 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["dual", "two", "panel", "commander", "split"])
     .holds(on_off!(dual_pane)),
     Row::new(
-        (P::TabsWindows, G::Tabs, 16),
+        (P::TabsWindows, G::Tabs, 17),
         "search-button",
         "settings.search_button",
         tabs_sidebar::search_as_magnifier,
@@ -994,7 +1063,7 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["search", "magnifier", "find", "compact"])
     .holds(on_off!(search_button)),
     Row::new(
-        (P::TabsWindows, G::Tabs, 17),
+        (P::TabsWindows, G::Tabs, 18),
         "commander-sidebar",
         "settings.commander_sidebar",
         tabs_sidebar::commander_sidebar,
@@ -1002,7 +1071,7 @@ pub(super) static ROWS: &[Row] = &[
     .words(&["sidebar", "drives", "history", "cards", "commander"])
     .holds(on_off!(commander_sidebar)),
     Row::new(
-        (P::TabsWindows, G::Tabs, 18),
+        (P::TabsWindows, G::Tabs, 19),
         "compact-path",
         "settings.compact_path",
         tabs_sidebar::compact_path,
@@ -1024,7 +1093,7 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["ctrl+t"])
     .holds(plain!(new_tab, |s| label_of(
-        &tabs_sidebar::new_tab_options(),
+        &tabs_sidebar::new_tab_options(s.home_on()),
         &s.new_tab
     ))),
     Row::new(
@@ -1034,7 +1103,7 @@ pub(super) static ROWS: &[Row] = &[
         tabs_sidebar::last_tab,
     )
     .holds(plain!(last_tab, |s| label_of(
-        &tabs_sidebar::last_tab_options(),
+        &tabs_sidebar::last_tab_options(s.home_on()),
         &s.last_tab
     ))),
     Row::new(
@@ -1043,10 +1112,10 @@ pub(super) static ROWS: &[Row] = &[
         "settings.start",
         startup::start_location,
     )
-    .words(&["startup", "session"])
+    .words(&["startup", "session", "settings.start_words"])
     .holds(plain!(start_location, |s| label_of(
-        &startup::start_options(),
-        &s.start_location
+        &startup::start_options(s.home_on()),
+        &startup::start_shown(s)
     ))),
     Row::new(
         (P::TabsWindows, G::Windows, 20),
@@ -1081,6 +1150,52 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["recycle bin", "favorites"])
     .holds(on_off!(recycle_pinned)),
+    // Home and what it shows (#1551): one card, the switch for all of it and one for each part. The
+    // first is the sidebar's own hiding, so "Reset all" keeps it like the other sections'. The
+    // recent files' is the switch it always had, with the same stored value.
+    Row::new(
+        (P::SidebarHome, G::Sidebar, 42),
+        "home-shown",
+        "home.title",
+        tabs_sidebar::home_shown,
+    )
+    .words(&["home", "hide", "sections"]),
+    Row::new(
+        (P::SidebarHome, G::Sidebar, 44),
+        "home-favorites",
+        "sidebar.favorites",
+        tabs_sidebar::home_favorites,
+    )
+    .sub()
+    .words(&["home", "hide"])
+    .holds(home_part!(HomePart::Favorites)),
+    Row::new(
+        (P::SidebarHome, G::Sidebar, 46),
+        "home-drives",
+        "home.drives",
+        tabs_sidebar::home_drives,
+    )
+    .sub()
+    .words(&["home", "hide", "disks"])
+    .holds(home_part!(HomePart::Drives)),
+    Row::new(
+        (P::SidebarHome, G::Sidebar, 48),
+        "home-network",
+        "home.network",
+        tabs_sidebar::home_network,
+    )
+    .sub()
+    .words(&["home", "hide", "shares"])
+    .holds(home_part!(HomePart::Network)),
+    Row::new(
+        (P::SidebarHome, G::Sidebar, 50),
+        "home-recent-files",
+        "home.recent",
+        tabs_sidebar::home_recent_files,
+    )
+    .sub()
+    .words(&["home", "hide", "history", "privacy"])
+    .holds(on_off!(home_recent_files)),
     // File operations.
     Row::new(
         (P::FileOps, G::Copy, 10),
@@ -1099,6 +1214,8 @@ pub(super) static ROWS: &[Row] = &[
         "settings.fast_copy",
         files::fast_copy,
     )
+    // Windows' own copy engine is what it stands in for; elsewhere Arke always copies itself.
+    .when(|_| cfg!(windows))
     .holds(on_off!(fast_copy)),
     Row::new(
         (P::FileOps, G::Copy, 30),
@@ -1121,6 +1238,8 @@ pub(super) static ROWS: &[Row] = &[
         files::fast_recycle,
     )
     .words(&["recycle bin", "delete"])
+    // Stands in for the Recycle Bin's slow shell path; the desktop trash has none to skip.
+    .when(|_| cfg!(windows))
     .holds(on_off!(fast_recycle)),
     Row::new(
         (P::FileOps, G::Delete, 20),
@@ -1185,14 +1304,16 @@ pub(super) static ROWS: &[Row] = &[
         "settings.service",
         search_page::service,
     )
-    .words(&["live updates", "usn"]),
+    // Windows: a service reading the NTFS journal; Linux: one following the disks with fanotify.
+    .when(|_| cfg!(windows) || cfg!(target_os = "linux"))
+    .words(&["live updates", "usn", "fanotify"]),
     Row::new(
         (P::Search, G::Scope, 10),
         "search-drives",
         "settings.search_scope",
         search_page::drives,
     )
-    .words(&["exclude", "drives"])
+    .words(&["exclude", "drives", "default", "temp", "cache", "winsxs"])
     .holds(Holds::UserData),
     Row::new(
         (P::Search, G::Network, 10),
@@ -1215,6 +1336,25 @@ pub(super) static ROWS: &[Row] = &[
         search_page::history,
     )
     .holds(on_off!(search_history)),
+    // The other kinds of history Arke keeps, each with a switch of its own (#977).
+    Row::new(
+        (P::Search, G::Ranking, 20),
+        "remember-folders",
+        "settings.remember_folders",
+        search_page::remember_folders,
+    )
+    .sub()
+    .words(&["history", "recent", "privacy"])
+    .holds(on_off!(remember_folders)),
+    Row::new(
+        (P::Search, G::Ranking, 30),
+        "remember-commands",
+        "settings.remember_commands",
+        search_page::remember_commands,
+    )
+    .sub()
+    .words(&["history", "recent", "palette", "privacy"])
+    .holds(on_off!(remember_commands)),
     // Context menu and keyboard shortcuts: the user's own lists.
     Row::new(
         (P::ContextMenu, G::Menu, 5),
@@ -1227,7 +1367,28 @@ pub(super) static ROWS: &[Row] = &[
     .when(|p| !p.s.menu_hidden.iter().any(|k| k == "more_options"))
     .holds(on_off!(expand_more_options)),
     Row::new(
-        (P::ContextMenu, G::Menu, 10),
+        (P::ContextMenu, G::Menu, 7),
+        "copy-path-style",
+        "settings.copy_path_style",
+        context_menu::copy_path_style,
+    )
+    .words(&["copy as path", "quotes", "slash", "backslash"])
+    .holds(plain!(copy_path_style, |s| label_of(
+        &context_menu::copy_path_options(),
+        &s.copy_path_style
+    ))),
+    // The order of the menus, their lines and what they leave out, arranged on a page of its own
+    // (#1431, #823).
+    Row::new(
+        (P::ContextMenu, G::Menu, 8),
+        "menu-order",
+        "menuorder.title",
+        context_menu::customize,
+    )
+    .words(&["order", "separator", "hide", "reorder", "icons"])
+    .holds(Holds::UserData),
+    Row::new(
+        (P::ContextMenu, G::OpenWith, 10),
         "context-menu",
         "settings.context_menu",
         context_menu::draw,
@@ -1265,11 +1426,13 @@ pub(super) static ROWS: &[Row] = &[
     )
     .sub()
     .windows()
+    // A key and an icon only Windows has.
+    .when(|_| cfg!(windows))
     .holds(on_off!(win_e_opens_arke)),
     Row::new(
         (P::Integration, G::WindowsShell, 30),
         "start-menu",
-        "settings.start_menu",
+        startup::START_MENU_TITLE,
         startup::start_menu,
     )
     // The installer made its own shortcut; Arke's would only duplicate it.
@@ -1293,6 +1456,8 @@ pub(super) static ROWS: &[Row] = &[
         files::external_preview_switch,
     )
     .sub()
+    // Sent through a Windows named pipe (`external.rs`), which only Windows has.
+    .when(|_| cfg!(windows))
     .holds(plain!(external_preview_switch, |s| command_words(
         &s.external_preview_switch
     ))),
@@ -1609,6 +1774,31 @@ mod tests {
         assert_eq!(s.theme, ThemeMode::Dark, "the theme stays");
         assert_eq!(s.dark_shade, DarkShade::Black);
         assert_eq!(keys(&s), ["theme"]);
+    }
+
+    /// The parts of Home are marked and reset one by one (#1551), by the user's own choice: what
+    /// the sidebar hides isn't a change in Home's rows, and the recent files keep their switch.
+    #[test]
+    fn home_parts_reset_on_their_own() {
+        let defaults = Settings::default();
+        let mut s = Settings::default();
+        s.set_home_shows(HomePart::Drives, false);
+        s.set_home_shows(HomePart::Recent, false);
+        s.set_hidden(crate::settings::SidebarSection::Favorites, true);
+        let keys = |s: &Settings| {
+            changed(s, Some(PageId::SidebarHome))
+                .iter()
+                .map(|r| r.key)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(keys(&s), ["home-drives", "home-recent-files"]);
+        let drives = find("home-drives").expect("a row");
+        copy_rows(&[drives], &mut s, &defaults);
+        assert!(s.home_shows(HomePart::Drives));
+        assert!(!s.home_recent_files, "the recent files stay off");
+        assert_eq!(keys(&s), ["home-recent-files"]);
+        let heading = find("home-shown").expect("a row");
+        assert!(!heading.sub && find("home-favorites").is_some_and(|r| r.sub));
     }
 
     /// A sub-row joins the card of the row before it; when that row isn't shown it starts a card

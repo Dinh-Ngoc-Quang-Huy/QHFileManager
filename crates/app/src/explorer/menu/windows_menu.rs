@@ -6,11 +6,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use gpui::{Context, Pixels, Point, Window};
+use gpui::{AnyWindowHandle, Context, Pixels, Point, Window};
 use rust_i18n::t;
 
+use super::parts::sync_pins;
+use super::recall::grey;
 use super::{
-    ContextMenu, MenuCommand, MenuEntry, MenuItem, ShellMenuEvent, error_line, next_request,
+    ContextMenu, MenuCommand, MenuEntry, MenuItem, ShellMenuEvent, error_line, item, next_request,
     placeholder,
 };
 use crate::explorer::{AppEvent, Explorer, spawn_thread};
@@ -23,18 +25,67 @@ use crate::shell::{MenuHandler, ShellMenu, ShellMenuEntry};
 const WINDOWS_TERMINAL: &str = "{9F156763-7844-4DC4-B2B1-901F640F5155}";
 
 impl ContextMenu {
-    /// Places pinned Windows commands directly above "Show more options", in pin order, skipping
-    /// ones
-    /// not in this menu. Previously placed rows are removed first, so calling again after a pin
-    /// change
-    /// is enough. Open submenus and the highlighted row shift accordingly.
-    /// Pinned rows drawn ahead (`coming`) whose source turned out not to have them: no longer
-    /// drawn, and a click waiting on one is dropped.
-    pub(super) fn drop_coming(&mut self, keys: &[String]) {
-        self.coming.retain(|k| !keys.contains(k));
-        if self.pending.as_ref().is_some_and(|p| keys.contains(p)) {
+    /// Of the pinned commands `keys`, the ones drawn ahead (`coming`) turned out not to be
+    /// offered: their rows are greyed from the next [`Self::sync_pinned`] on, and a click waiting
+    /// on one is dropped. Returns them.
+    pub(super) fn drop_coming(&mut self, keys: &[String]) -> Vec<String> {
+        let (gone, coming): (Vec<String>, Vec<String>) = std::mem::take(&mut self.coming)
+            .into_iter()
+            .partition(|key| keys.contains(key));
+        self.coming = coming;
+        self.apart.retain(|key| !gone.contains(key));
+        if self.pending.as_ref().is_some_and(|key| gone.contains(key)) {
             self.pending = None;
         }
+        self.gone_pins.extend(gone.iter().cloned());
+        gone
+    }
+
+    /// The row of pinned command `key` as read: from the whole Windows menu once it's in, until
+    /// then from the sources read on their own.
+    pub(super) fn read_pin(&self, key: &str) -> Option<&MenuEntry> {
+        self.find_read(key).or_else(|| {
+            self.parts
+                .iter()
+                .find_map(|(_, entries)| find_pinned(entries, key))
+        })
+    }
+
+    /// Whether pinned command `key`, in nothing read so far, may still come: the whole Windows
+    /// menu isn't in, or was cut short, its own source decides and hasn't answered, or a submenu
+    /// it would be in is still to fill (#1290).
+    pub(super) fn may_come(&self, key: &str) -> bool {
+        self.shell_session.is_none()
+            || self.whole_partial
+            || self.apart.iter().any(|k| k == key)
+            || self
+                .shell_children()
+                .is_some_and(|rows| may_hold(rows, key))
+            || self.parts.iter().any(|(_, rows)| may_hold(rows, key))
+    }
+
+    /// The verb of the Windows command a row runs.
+    pub(super) fn verb_of(&self, command: MenuCommand) -> Option<&str> {
+        fn find(entries: &[MenuEntry], command: MenuCommand) -> Option<&str> {
+            entries.iter().find_map(|entry| match entry {
+                MenuEntry::Item(item) if item.command == command => item.verb.as_deref(),
+                MenuEntry::Submenu { children, .. } => find(children, command),
+                _ => None,
+            })
+        }
+        find(&self.entries, command).or_else(|| find(&self.source, command))
+    }
+
+    /// Arke's rows that Windows' rows may repeat: the menu's, and the ones it [covers] without
+    /// having them.
+    ///
+    /// [covers]: ContextMenu::covers
+    pub(super) fn ours(&self) -> std::borrow::Cow<'_, [MenuEntry]> {
+        if self.covers.is_empty() {
+            return std::borrow::Cow::Borrowed(&self.entries);
+        }
+        let covered = self.covers.iter().map(|&command| item("", None, command));
+        std::borrow::Cow::Owned(self.entries.iter().cloned().chain(covered).collect())
     }
 
     /// Puts the host's own "Send to" under "Show more options" in place of Windows', once both
@@ -130,10 +181,11 @@ impl ContextMenu {
             .count()
     }
 
-    /// What the block of the items in the main menu holds now: empty rows while they are read,
-    /// then the rows of `source` without the ones pinned to the top.
+    /// What the block of the items in the main menu holds now: empty rows while they are read and
+    /// it isn't known what they were the last time, else the rows of `source` without the ones
+    /// pinned to the top.
     fn inline_rows(&self) -> Vec<MenuEntry> {
-        if self.shell_request.is_some() {
+        if self.shell_request.is_some() && !self.recalled() {
             return (0..self.loading_rows)
                 .map(|ix| {
                     placeholder(if ix == 0 {
@@ -145,8 +197,12 @@ impl ContextMenu {
                 .collect();
         }
         let mut rows: Vec<MenuEntry> = Vec::new();
-        for entry in &self.source {
-            if entry_pin(entry).is_some_and(|key| self.pinned_keys.iter().any(|k| k == key)) {
+        for (ix, entry) in self.source.iter().enumerate() {
+            // One pinned to the top and not there this time is greyed up there, not here as well.
+            let key = entry_pin(entry).or_else(|| self.gone_item(ix));
+            if key.is_some_and(|key| self.pinned_keys.iter().any(|k| k == key))
+                || self.hides_item(ix, entry)
+            {
                 continue;
             }
             // No leading line, and no two in a row.
@@ -207,6 +263,17 @@ impl ContextMenu {
         let new_len = rows.len();
         self.entries.splice(slot..old_end, rows);
         self.inline_len = new_len;
+        // The rows it opened with stay where they are (`recall.rs`), also one whose name is
+        // another now; only a pin makes them fewer.
+        let in_place = self.recalled() && new_len >= before.len();
+        let moved = if in_place {
+            (new_len > before.len()).then_some(before.len())
+        } else {
+            (0..new_len.max(before.len())).find(|&ix| before.get(ix) != after.get(ix))
+        };
+        if let Some(from) = moved {
+            self.note_moved(0, slot + from);
+        }
         // Where a row now is; `None` for one that went away.
         let shift = |ix: usize| {
             if ix < slot {
@@ -215,7 +282,11 @@ impl ContextMenu {
                 Some(ix + new_len - (old_end - slot))
             } else {
                 let key = before.get(ix - slot).filter(|k| !k.is_empty())?;
-                after.iter().position(|k| k == key).map(|at| slot + at)
+                if after.get(ix - slot) == Some(key) {
+                    return Some(ix);
+                }
+                let by_name = after.iter().position(|k| k == key).map(|at| slot + at);
+                by_name.or_else(|| in_place.then_some(ix))
             }
         };
         if let Some(&first) = self.open.first() {
@@ -261,57 +332,145 @@ impl ContextMenu {
             })
     }
 
+    /// Spots for the pinned commands where `plan` puts them among the rows, which it arranged
+    /// (`menu_layout::pin_spots`), none past "Show more options" at `slot`.
+    pub(super) fn place_pins(&mut self, plan: &crate::menu_layout::Plan, slot: usize) {
+        let mut spots: Vec<PinSpot> = Vec::new();
+        let placed =
+            crate::menu_layout::pin_spots(&self.entries, slot, plan, super::build::order_slot);
+        for (at, key) in placed {
+            match spots.last_mut() {
+                Some(last) if last.at == at => last.keys.push(key),
+                _ => spots.push(PinSpot::new(at, vec![key])),
+            }
+        }
+        self.pin_spots = spots;
+    }
+
+    /// Whether row `ix` of the main menu is a pinned command's, also a greyed one.
+    pub(super) fn is_pinned_row(&self, ix: usize) -> bool {
+        self.pin_spots
+            .iter()
+            .any(|spot| (spot.at..spot.at + spot.drawn.len()).contains(&ix))
+    }
+
+    /// Places the pinned Windows commands `pinned` in their spots ([`PinSpot`]: right above "Show
+    /// more options" unless the layout places them among Arke's rows, #1431), skipping ones not in
+    /// this menu unless they were drawn ahead: those stay, greyed. The rows placed before are
+    /// taken out first, so calling again after a pin change is enough. Open submenus and the
+    /// highlighted row shift accordingly.
     pub(super) fn sync_pinned(&mut self, pinned: &[String]) {
-        let Some(slot) = self.shell_slot else {
+        let Some(mut slot) = self.shell_slot else {
             return;
         };
-        let start = slot - self.pinned_rows;
-        let whole_in = self.shell_session.is_some() && !self.whole_partial;
-        let mut found: Vec<MenuEntry> = Vec::new();
         if self.expanded {
             self.pinned_keys = pinned.to_vec();
         }
-        if let Some(children) = self.shell_children() {
-            // From the whole Windows menu once it's in, until then from the sources read on
-            // their own, and for the ones known to be coming, their row ahead of them. A pinned
-            // submenu comes whole, its rows filled the same way as under "More options" (#88).
-            for key in pinned {
-                if let Some(entry) = find_pinned(children, key).or_else(|| {
-                    self.parts
-                        .iter()
-                        .find_map(|(_, entries)| find_pinned(entries, key))
-                }) {
-                    remember_pin(key, entry);
-                    found.push(entry.clone());
-                } else if !whole_in
-                    && let Some(ix) = self.coming.iter().position(|k| k == key)
-                    && let Some(row) = coming_row(key, ix)
-                {
-                    found.push(row);
-                }
+        self.spot_new_pins(pinned, slot);
+        let mut ix = 0;
+        while ix < self.pin_spots.len() {
+            let found = self.pinned_rows_of(&self.pin_spots[ix].keys, pinned);
+            let start = self.pin_spots[ix].at;
+            let before = std::mem::take(&mut self.pin_spots[ix].drawn);
+            let after = self.splice_pinned(start, &before, found);
+            let (old, added) = (before.len(), after.len());
+            self.pin_spots[ix].drawn = after;
+            // What follows moves with them: the spots after this one, and "More options".
+            for later in &mut self.pin_spots[ix + 1..] {
+                later.at = later.at + added - old;
             }
+            // At once: the next spot's rows are looked up in "More options".
+            slot = slot + added - old;
+            self.shell_slot = Some(slot);
+            ix += 1;
         }
-        // The pinned rows before, by key, so an open pinned submenu or the highlight stays on
-        // its row.
-        let before: Vec<Option<String>> = self.entries[start..slot]
+        // The keyboard went into a pinned submenu while it still showed "Loading…": its first
+        // row once it has one.
+        if self.keyboard
+            && self.highlighted.is_none()
+            && self.open.len() == 1
+            && self.is_pinned_row(self.open[0])
+        {
+            self.highlighted = self.level(1).iter().position(MenuEntry::selectable);
+        }
+        self.refresh_inline();
+    }
+
+    /// Puts the pinned commands no spot has (pinned while the menu is open, or with the menus
+    /// as built) in the spot right above "Show more options" at `slot`, made if there is none.
+    fn spot_new_pins(&mut self, pinned: &[String], slot: usize) {
+        let new: Vec<String> = pinned
             .iter()
-            .map(|e| entry_pin(e).map(str::to_owned))
+            .filter(|key| !self.pin_spots.iter().any(|s| s.keys.contains(*key)))
+            .cloned()
             .collect();
-        let after: Vec<Option<String>> = found
-            .iter()
-            .map(|e| entry_pin(e).map(str::to_owned))
-            .collect();
-        let added = found.len();
-        self.entries.splice(start..slot, found);
-        let new_slot = start + added;
+        if new.is_empty() {
+            return;
+        }
+        match self
+            .pin_spots
+            .iter_mut()
+            .find(|s| s.at + s.drawn.len() == slot)
+        {
+            Some(above) => above.keys.extend(new),
+            None => self.pin_spots.push(PinSpot::new(slot, new)),
+        }
+    }
+
+    /// The rows of the commands `keys` that are pinned and in this menu, each with its key: as
+    /// read ([`Self::read_pin`]), for the ones known to be coming their row ahead of that, and
+    /// for the ones that were and aren't offered, that row greyed. A pinned submenu comes whole,
+    /// its rows filled the same way as under "More options" (#88).
+    fn pinned_rows_of(&self, keys: &[String], pinned: &[String]) -> Vec<(String, MenuEntry)> {
+        let mut found: Vec<(String, MenuEntry)> = Vec::new();
+        if self.shell_children().is_none() {
+            return found;
+        }
+        let shown = |key: &&String| pinned.contains(*key) && !self.hides_name(key);
+        for key in keys.iter().filter(shown) {
+            let row = if let Some(entry) = self.read_pin(key) {
+                remember_pin(key, entry);
+                Some(entry.clone())
+            } else if let Some(ix) = self.coming.iter().position(|k| k == key) {
+                coming_row(key, ix)
+            } else if self.gone_pins.contains(key) {
+                let mut row = coming_row(key, 0);
+                if let Some(row) = &mut row {
+                    grey(row);
+                }
+                row
+            } else {
+                None
+            };
+            found.extend(row.map(|row| (key.clone(), row)));
+        }
+        found
+    }
+
+    /// Puts `found` (pin key, row) in place of the rows of the pinned commands `before` at
+    /// `start`, and returns whose rows are there now. An open pinned submenu or the highlight
+    /// stays on its row (by key), and what follows moves along.
+    fn splice_pinned(
+        &mut self,
+        start: usize,
+        before: &[String],
+        found: Vec<(String, MenuEntry)>,
+    ) -> Vec<String> {
+        let (after, rows): (Vec<String>, Vec<MenuEntry>) = found.into_iter().unzip();
+        let (old, added) = (before.len(), after.len());
+        let end = start + old;
+        self.entries.splice(start..end, rows);
+        let first = (0..added.max(old)).find(|&ix| before.get(ix) != after.get(ix));
+        if let Some(first) = first {
+            self.note_moved(0, start + first);
+        }
         // Where a row now is; `None` for a pinned row that went away.
         let shift = |ix: usize| {
-            if ix >= slot {
-                Some(ix + new_slot - slot)
+            if ix >= end {
+                Some(ix + added - old)
             } else if ix >= start {
-                let key = before.get(ix - start).cloned().flatten();
-                key.and_then(|key| after.iter().position(|k| k.as_ref() == Some(&key)))
-                    .map(|at| start + at)
+                let key = before.get(ix - start)?;
+                after.iter().position(|k| k == key).map(|at| start + at)
             } else {
                 Some(ix)
             }
@@ -325,22 +484,26 @@ impl ContextMenu {
                 self.highlighted = Some(start);
             }
         } else {
-            // Highlight was on a pinned row that went away: on the first pinned row (or "Show
-            // more options").
+            // Highlight was on a pinned row that went away: on the row now in its place.
             self.highlighted = self.highlighted.map(|ix| shift(ix).unwrap_or(start));
         }
-        self.shell_slot = Some(new_slot);
-        self.pinned_rows = added;
-        // The keyboard went into a pinned submenu while it still showed "Loading…": its first
-        // row once it has one.
-        if self.keyboard
-            && self.highlighted.is_none()
-            && self.open.len() == 1
-            && (start..new_slot).contains(&self.open[0])
-        {
-            self.highlighted = self.level(1).iter().position(MenuEntry::selectable);
-        }
-        self.refresh_inline();
+        after
+    }
+}
+
+/// Where pinned Windows commands are drawn among the main menu's rows: before the row at `at`,
+/// those of `keys` that are pinned and in the menu, in that order; now `drawn`, one row each.
+#[derive(Clone, Debug, Default)]
+pub(super) struct PinSpot {
+    at: usize,
+    keys: Vec<String>,
+    drawn: Vec<String>,
+}
+
+impl PinSpot {
+    const fn new(at: usize, keys: Vec<String>) -> Self {
+        let drawn = Vec::new();
+        Self { at, keys, drawn }
     }
 }
 
@@ -355,6 +518,7 @@ impl Explorer {
         let opened = menu.shell_slot.is_some() && menu.open.first() == menu.shell_slot.as_ref();
         if opened && menu.shell_request.is_none() && menu.shell_session.is_none() {
             self.request_shell_menu(&mut menu);
+            menu.highlight_first();
         }
         self.context_menu.open = Some(menu);
     }
@@ -368,7 +532,17 @@ impl Explorer {
         let extended = menu.extended;
         let request = next_request();
         menu.shell_request = Some(request);
-        self.request_packaged(&paths, background, extended, request);
+        menu.recall_items(&paths, background);
+        menu.mark(if menu.recalled() {
+            "the other programs' items asked for, the last ones shown"
+        } else {
+            "the other programs' items asked for"
+        });
+        let reads = Arc::new(PackagedReads {
+            tx: self.events_tx.clone(),
+            request,
+        });
+        self.request_packaged(&paths, background, extended, &reads);
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         spawn_thread("more-options", move || {
@@ -401,13 +575,7 @@ impl Explorer {
             }));
             // The menu is on its way to the window: what comes now never holds it up.
             if let Some(brought) = brought {
-                read_left_out(
-                    &shell,
-                    &tx,
-                    (&paths, background, extended),
-                    request,
-                    brought,
-                );
+                read_left_out(&shell, &tx, (&paths, background, extended), &reads, brought);
             }
         });
     }
@@ -434,48 +602,55 @@ impl Explorer {
         };
         menu.shell_request = None;
         menu.whole_request = Some(request);
+        menu.mark(if result.is_ok() {
+            "the other programs' items are in"
+        } else {
+            "the other programs' items couldn't be read"
+        });
         // Expanded into the main menu there is no "More options" to end with it: the strip at
         // the top says it instead.
-        let hint = !menu.expanded && !SettingsStore::global(cx).read(cx).settings.pin_hint_seen;
+        let mut hint = !menu.expanded && !SettingsStore::global(cx).read(cx).settings.pin_hint_seen;
         let mut filling = Vec::new();
-        let children = match result {
+        let mut whole = false;
+        let items = match result {
             Ok(shell_menu) => {
+                whole = !cut_short(&shell_menu);
                 filling = shell_menu.filling.iter().map(|(ix, _)| *ix).collect();
                 menu.left_filling.clone_from(&filling);
                 menu.shell_session = Some(shell_menu.session);
-                menu.whole_partial = shell_menu.partial;
                 let pinned = &SettingsStore::global(cx).read(cx).settings.menu_pinned;
                 let entries: Vec<MenuEntry> =
-                    without_duplicates(shell_menu.entries, &menu.entries, pinned)
+                    without_duplicates(shell_menu.entries, &menu.ours(), pinned)
                         .into_iter()
                         .map(|e| MenuEntry::from_shell_in(e, &[], None))
                         .collect();
+                menu.whole_partial = shell_menu.partial && !has_unread(&entries);
                 if entries.is_empty() {
+                    hint = false;
+                }
+                if entries.is_empty() && !menu.recalled() {
                     vec![placeholder(t!("menu.no_more_options"))]
-                } else if hint {
-                    // Once: what the pins next to the commands do.
-                    menu.pin_hint = true;
-                    let mut entries = entries;
-                    entries.extend([MenuEntry::Separator, placeholder(t!("menu.pin_hint"))]);
-                    entries
                 } else {
                     entries
                 }
             }
-            Err(e) => vec![error_line(t!("menu.load_failed", error = e))],
+            Err(e) => {
+                hint = false;
+                vec![error_line(t!("menu.load_failed", error = e))]
+            }
         };
-        if let Some(c) = menu.shell_children_mut() {
-            *c = children;
+        menu.settle_items(items, whole);
+        if hint && let Some(rows) = menu.shell_children_mut() {
+            // Once: what the pins next to the commands do.
+            rows.extend([MenuEntry::Separator, placeholder(t!("menu.pin_hint"))]);
+            menu.pin_hint = true;
         }
         menu.add_packaged();
         menu.apply_send_to();
-        let pinned = SettingsStore::global(cx)
-            .read(cx)
-            .settings
-            .menu_pinned
-            .clone();
-        menu.sync_pinned(&pinned);
-        let slot = menu.shell_slot;
+        sync_pins(menu, cx);
+        // Keyboard already entered "Show more options", or a submenu in it, while it held only the
+        // disabled "Loading..." row: select the first item.
+        menu.highlight_first();
         // What the items came to, for the empty rows that hold their place next time.
         let learned = menu
             .expanded
@@ -484,30 +659,18 @@ impl Explorer {
             remember_rows(kind, count, cx);
         }
         self.run_pending_pin(cx);
-        let Some(menu) = self.context_menu.open.as_mut() else {
-            return;
-        };
-        // Keyboard already entered "Show more options" while it held only the disabled "Loading..."
-        // row:
-        // select the first item.
-        if !menu.expanded
-            && menu.open.len() == 1
-            && menu.open.first() == slot.as_ref()
-            && menu.highlighted.is_none()
-            && menu.keyboard
-        {
-            menu.highlighted = menu.level(1).iter().position(MenuEntry::selectable);
-        }
+        self.run_picked(cx);
         cx.notify();
         if let Some(menu) = self.context_menu.open.as_ref() {
             self.learn_pin_owners(menu, request, cx);
         }
+        self.fill_open_submenus();
         self.fill_lazy_for_pins(cx);
         self.fill_left_filling(&filling);
     }
 
     /// A pinned row clicked before its source answered: runs it now that it is in, or forgets it
-    /// once the whole Windows menu has come without it.
+    /// once it can't come any more.
     pub(super) fn run_pending_pin(&mut self, cx: &mut Context<Self>) {
         let Some(menu) = self.context_menu.open.as_mut() else {
             return;
@@ -518,7 +681,10 @@ impl Explorer {
         let real = menu.entries.iter().find_map(|e| match e {
             MenuEntry::Item(i)
                 if i.pin.as_deref() == Some(key.as_str())
-                    && !matches!(i.command, MenuCommand::PinPending(_)) =>
+                    && !matches!(
+                        i.command,
+                        MenuCommand::PinPending(_) | MenuCommand::Recalled(_)
+                    ) =>
             {
                 Some((i.command, i.enabled))
             }
@@ -527,30 +693,56 @@ impl Explorer {
         match real {
             Some((command, enabled)) => {
                 menu.pending = None;
-                let Some(owner) = menu.owner.filter(|_| enabled) else {
-                    return;
-                };
-                let this = cx.entity();
-                cx.defer(move |cx| {
-                    let _ = owner.update(cx, |_, window, cx| {
-                        this.update(cx, |this, cx| this.run_menu_command(command, window, cx));
-                    });
-                });
+                let owner = menu.owner.filter(|_| enabled);
+                Self::run_next(command, owner, cx);
             }
-            None if menu.shell_request.is_none() && !menu.whole_partial => menu.pending = None,
+            None if !menu.coming.contains(&key) => menu.pending = None,
             None => {}
         }
     }
 
+    /// An item of another program picked before it was read runs now that it is.
+    pub(super) fn run_picked(&mut self, cx: &mut Context<Self>) {
+        let Some(menu) = self.context_menu.open.as_mut() else {
+            return;
+        };
+        if let Some((command, enabled)) = menu.take_picked() {
+            let owner = menu.owner.filter(|_| enabled);
+            Self::run_next(command, owner, cx);
+        }
+    }
+
+    /// Runs `command` of the open menu in the window `owner` once this update is done.
+    fn run_next(command: MenuCommand, owner: Option<AnyWindowHandle>, cx: &mut Context<Self>) {
+        let Some(owner) = owner else {
+            return;
+        };
+        let this = cx.entity();
+        cx.defer(move |cx| {
+            let _ = owner.update(cx, |_, window, cx| {
+                this.update(cx, |this, cx| this.run_menu_command(command, window, cx));
+            });
+        });
+    }
+
     /// Pins or unpins a Windows command (pin icon on rows in "Show more options"); an open menu
-    /// updates immediately.
+    /// updates immediately. Pinning one that Settings left out of the main menu shows it again.
     pub(crate) fn toggle_shell_pin(&mut self, key: &str, cx: &mut Context<Self>) {
         let key = key.to_string();
+        if let Some(menu) = self.context_menu.open.as_mut() {
+            menu.hidden_items.retain(|hidden| *hidden != key);
+        }
         let mut added = true;
         let pinned = SettingsStore::global(cx).update(cx, |store, cx| {
             store.update(
                 |s| {
-                    if let Some(at) = s.menu_pinned.iter().position(|k| *k == key) {
+                    let hidden = crate::menu_layout::hidden_item(&key);
+                    if let Some(at) = s.menu_hidden.iter().position(|k| *k == hidden) {
+                        s.menu_hidden.remove(at);
+                        if !s.menu_pinned.contains(&key) {
+                            s.menu_pinned.push(key);
+                        }
+                    } else if let Some(at) = s.menu_pinned.iter().position(|k| *k == key) {
                         added = false;
                         s.menu_pinned.remove(at);
                         s.menu_pin_seen.remove(&key);
@@ -581,6 +773,33 @@ impl Explorer {
         cx.notify();
     }
 
+    /// "Share" of the Windows menu: the system's share panel over this window, and the menu's
+    /// `sessions` released, as its command isn't run there ([`SHARE_VERB`]).
+    ///
+    /// [`SHARE_VERB`]: crate::shell::SHARE_VERB
+    pub(super) fn share_files(
+        &mut self,
+        targets: &[(PathBuf, bool)],
+        sessions: impl Iterator<Item = u64>,
+        cx: &mut Context<Self>,
+    ) {
+        for session in sessions {
+            self.services.shell.release_shell_menu(session);
+        }
+        let files: Vec<PathBuf> = targets.iter().map(|(path, _)| path.clone()).collect();
+        let title = match files.as_slice() {
+            [file] => file
+                .file_name()
+                .map_or_default(|name| name.to_string_lossy().into_owned()),
+            files => t!("info.items_other", count = files.len()).into_owned(),
+        };
+        if let Err(e) = self.services.shell.share(files, &title, self.owner) {
+            let text = t!("error.system_menu_failed", error = e).into_owned();
+            let _ = self.events_tx.send(AppEvent::Notice(Err(text)));
+        }
+        cx.notify();
+    }
+
     /// Runs a Windows menu item on a background STA thread; some commands open windows. Then
     /// releases the menu's `others`.
     pub(super) fn invoke_shell_menu(
@@ -600,18 +819,36 @@ impl Explorer {
         let tx = self.events_tx.clone();
         let owner = self.owner;
         spawn_thread("shell-command", move || {
-            if let Err(e) = shell.invoke_shell_menu(session, id, client, owner) {
-                let _ = tx.send(AppEvent::Notice(Err(t!(
-                    "error.system_menu_failed",
-                    error = e
-                )
-                .into_owned())));
-            }
+            let ran = shell.invoke_shell_menu(session, id, client, owner);
             for other in others {
                 shell.release_shell_menu(other);
             }
+            if let Err(e) = ran {
+                let message = t!("error.system_menu_failed", error = e).into_owned();
+                let _ = tx.send(AppEvent::Notice(Err(message)));
+            } else {
+                // "Pin to Quick Access" is one of these commands (#1735): read the pins now and
+                // once more a moment later, not only when the window is activated.
+                let _ = tx.send(AppEvent::ShellCommandDone);
+                std::thread::sleep(crate::quick_access::AFTER_COMMAND_AGAIN);
+                let _ = tx.send(AppEvent::ShellCommandDone);
+            }
         });
     }
+}
+
+/// Whether `menu` was read only up to a point, the most items that are read: it is partly read, and
+/// not because of a submenu left to fill, so any item may be missing from it.
+fn cut_short(menu: &ShellMenu) -> bool {
+    fn left_to_fill(entries: &[ShellMenuEntry]) -> bool {
+        entries.iter().any(|entry| match entry {
+            ShellMenuEntry::Submenu { children, lazy, .. } => {
+                lazy.is_some() || left_to_fill(children)
+            }
+            ShellMenuEntry::Item { .. } | ShellMenuEntry::Separator => false,
+        })
+    }
+    menu.partial && !left_to_fill(&menu.entries)
 }
 
 /// The access key of a row, lowercase.
@@ -804,12 +1041,61 @@ fn without_duplicates(
             _ => true,
         })
         .collect();
-    crate::shell::tidy_separators(kept)
+    crate::shell::tidy_separators(merge_twin_submenus(kept))
+}
+
+/// A submenu's lowercased name and the names of its rows (lines aside), or `None` for any other
+/// entry. No rows means they are not read yet (the extension fills them when it opens).
+fn submenu_signature(entry: &ShellMenuEntry) -> Option<(String, Vec<String>)> {
+    let ShellMenuEntry::Submenu {
+        label, children, ..
+    } = entry
+    else {
+        return None;
+    };
+    let rows = children
+        .iter()
+        .filter_map(|child| match child {
+            ShellMenuEntry::Item { label, .. } | ShellMenuEntry::Submenu { label, .. } => {
+                Some(label.trim().to_lowercase())
+            }
+            ShellMenuEntry::Separator => None,
+        })
+        .collect();
+    Some((label.trim().to_lowercase(), rows))
+}
+
+/// Keeps one of two top-level submenus that have the same name and the same rows: a program that
+/// registers its extension under more than one file class (or both ways) is listed once for each
+/// by Windows' menu (#1284). A submenu not read yet could be either one, so it counts as the same
+/// as one of its name, and the read one is kept. Pins are by name, so they find the one left.
+fn merge_twin_submenus(entries: Vec<ShellMenuEntry>) -> Vec<ShellMenuEntry> {
+    let mut out: Vec<ShellMenuEntry> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let Some((label, rows)) = submenu_signature(&entry) else {
+            out.push(entry);
+            continue;
+        };
+        let twin = out.iter().position(|kept| {
+            submenu_signature(kept)
+                .is_some_and(|(l, r)| l == label && (r == rows || r.is_empty() || rows.is_empty()))
+        });
+        match twin {
+            None => out.push(entry),
+            Some(at) => {
+                let kept_unread = submenu_signature(&out[at]).is_some_and(|(_, r)| r.is_empty());
+                if kept_unread && !rows.is_empty() {
+                    out[at] = entry;
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Whether a submenu only repeats rows that are beside it, as Bandizip adds its commands both ways
 /// (#941): then the rows are enough. Not when something in it is pinned, which is read from it.
-fn repeats_rows(
+pub(super) fn repeats_rows(
     label: &str,
     children: &[ShellMenuEntry],
     rows: &[String],
@@ -950,7 +1236,8 @@ impl ContextMenu {
             return;
         }
         let hint = self.pin_hint;
-        let covered = covered_verbs(&self.entries);
+        let recalled = self.recalled();
+        let covered = covered_verbs(&self.ours());
         let Some(children) = shell_rows_mut(
             self.expanded,
             self.shell_slot,
@@ -962,53 +1249,115 @@ impl ContextMenu {
         let mut added: Vec<MenuEntry> = Vec::new();
         for (_, rows) in self.packaged.drain(..) {
             for row in rows {
+                let verb = match &row {
+                    MenuEntry::Item(item) => item.verb.as_deref(),
+                    _ => None,
+                };
+                if verb.is_some_and(|verb| covered.iter().any(|v| v.eq_ignore_ascii_case(verb))) {
+                    continue;
+                }
+                // The last menu had it: where it was then (`recall.rs`).
+                let row = match self.recall.as_mut() {
+                    Some(recall) => recall.take_place(children, row),
+                    None => Some(row),
+                };
+                let Some(row) = row else {
+                    continue;
+                };
                 let there = match &row {
                     MenuEntry::Item(item) => {
-                        item.verb.as_deref().is_some_and(|verb| {
-                            covered.iter().any(|v| v.eq_ignore_ascii_case(verb))
-                                || has_verb_in(children, verb)
-                        }) || children.iter().any(|c| match c {
-                            // The classic row of the same program (#941).
-                            MenuEntry::Item(i) => {
-                                i.enabled
-                                    && !is_class_id(i.verb.as_deref())
-                                    && same_label(&i.label, &item.label)
-                            }
-                            _ => false,
-                        })
+                        item.verb
+                            .as_deref()
+                            .is_some_and(|verb| has_verb_in(children, verb))
+                            || has_classic_row(children, &item.label)
                     }
-                    MenuEntry::Submenu { label, .. } => children.iter().any(|c| match c {
-                        MenuEntry::Submenu { label: l, .. } => same_label(l, label),
-                        _ => false,
-                    }),
+                    MenuEntry::Submenu {
+                        label,
+                        children: inside,
+                        ..
+                    } => {
+                        children.iter().any(|c| match c {
+                            MenuEntry::Submenu { label: l, .. } => same_label(l, label),
+                            _ => false,
+                        }) || repeats_classic_rows(inside, children)
+                    }
                     MenuEntry::Actions(_) | MenuEntry::Separator => true,
                 };
                 if !there {
+                    if let Some(recall) = self.recall.as_mut() {
+                        recall.note_apart(&row);
+                    }
                     added.push(row);
                 }
             }
         }
-        if added.is_empty() {
-            return;
-        }
         // Only "No other options" there: the commands take its place.
         let nothing_else = match children.as_slice() {
             [MenuEntry::Item(only)] => {
-                !only.enabled && !only.danger && only.command == MenuCommand::MoreOptions
+                !recalled
+                    && !only.enabled
+                    && !only.danger
+                    && only.command == MenuCommand::MoreOptions
             }
             _ => false,
         };
-        if nothing_else {
+        if nothing_else && !added.is_empty() {
             *children = added;
-            return;
+        } else if !added.is_empty() {
+            let end = if hint {
+                children.len().saturating_sub(2)
+            } else {
+                children.len()
+            };
+            children.splice(end..end, std::iter::once(MenuEntry::Separator).chain(added));
+            if !self.expanded {
+                self.note_moved(1, end);
+            }
         }
-        let end = if hint {
-            children.len().saturating_sub(2)
-        } else {
-            children.len()
-        };
-        children.splice(end..end, std::iter::once(MenuEntry::Separator).chain(added));
+        self.remember_items();
     }
+}
+
+/// Whether `row` of the Windows menu is a classic row (not a packaged command) that can be run.
+fn is_classic(row: &MenuEntry) -> bool {
+    matches!(row, MenuEntry::Item(i) if i.enabled && !is_class_id(i.verb.as_deref()))
+}
+
+/// Whether the Windows menu's `rows` have a classic row named `label`: the same program adds its
+/// command both ways (#941).
+fn has_classic_row(rows: &[MenuEntry], label: &str) -> bool {
+    rows.iter().any(|row| match row {
+        MenuEntry::Item(i) => is_classic(row) && same_label(&i.label, label),
+        _ => false,
+    })
+}
+
+/// The labels of the classic rows among the Windows menu's `rows`, which [`repeats_rows`] looks
+/// for in a submenu filled after the menu came.
+pub(super) fn classic_labels(rows: &[MenuEntry]) -> Vec<String> {
+    rows.iter()
+        .filter_map(|row| match row {
+            MenuEntry::Item(i) if is_classic(row) => Some(i.label.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether a packaged app's submenu read on its own only repeats classic rows of the Windows
+/// menu (`rows`), as [`repeats_rows`] finds in the whole menu: Bandizip's submenu, which the
+/// first menu after Arke starts reads on its own, came at the bottom beside its own rows (#941).
+/// One still to be filled, or with a submenu inside, isn't.
+fn repeats_classic_rows(submenu: &[MenuEntry], rows: &[MenuEntry]) -> bool {
+    let mut items = 0;
+    let repeated = submenu.iter().all(|child| match child {
+        MenuEntry::Item(item) => {
+            items += 1;
+            has_classic_row(rows, &item.label)
+        }
+        MenuEntry::Separator => true,
+        MenuEntry::Submenu { .. } | MenuEntry::Actions(_) => false,
+    });
+    repeated && items > 0
 }
 
 impl Explorer {
@@ -1017,11 +1366,19 @@ impl Explorer {
     /// Windows menu, which leaves them out (#809); what it has anyway is dropped once it is in
     /// (`add_packaged`). Ones blocked for File Explorer are left out (#731). Background threads:
     /// the menu never waits for them.
-    fn request_packaged(&self, paths: &[PathBuf], background: bool, extended: bool, request: u64) {
+    fn request_packaged(
+        &self,
+        paths: &[PathBuf],
+        background: bool,
+        extended: bool,
+        reads: &Arc<PackagedReads>,
+    ) {
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         let paths = paths.to_vec();
+        let reads = Arc::clone(reads);
         spawn_thread("menu-packaged", move || {
+            let request = reads.request;
             let Some(kind) = shell.shell_menu_kind(&paths, background) else {
                 return;
             };
@@ -1042,6 +1399,7 @@ impl Explorer {
                     continue;
                 }
                 let (shell, tx, paths) = (Arc::clone(&shell), tx.clone(), paths.clone());
+                let reads = Arc::clone(&reads);
                 spawn_thread("menu-packaged-one", move || {
                     let handler = MenuHandler::command(&clsid);
                     let result =
@@ -1051,6 +1409,7 @@ impl Explorer {
                         clsid,
                         result,
                     }));
+                    drop(reads);
                 });
             }
         });
@@ -1102,9 +1461,10 @@ fn read_left_out(
     shell: &Arc<dyn crate::shell::Shell>,
     tx: &flume::Sender<AppEvent>,
     (paths, background, extended): (&[PathBuf], bool, bool),
-    request: u64,
+    reads: &Arc<PackagedReads>,
     (classes, names): Brought,
 ) {
+    let request = reads.request;
     let Some(kind) = shell.shell_menu_kind(paths, background) else {
         return;
     };
@@ -1125,6 +1485,7 @@ fn read_left_out(
     for clsid in commands {
         let (shell, tx, paths) = (Arc::clone(shell), tx.clone(), paths.to_vec());
         let names = Arc::clone(&names);
+        let reads = Arc::clone(reads);
         spawn_thread("menu-packaged-one", move || {
             let handler = MenuHandler::command(&clsid);
             let result = shell.shell_menu_handler(&paths, background, extended, &handler, request);
@@ -1146,7 +1507,23 @@ fn read_left_out(
                 clsid,
                 result,
             }));
+            drop(reads);
         });
+    }
+}
+
+/// Held by every thread that reads the Windows menu of `request` or a packaged command beside it:
+/// once the last one is done, none comes any more, which the menu is told.
+struct PackagedReads {
+    tx: flume::Sender<AppEvent>,
+    request: u64,
+}
+
+impl Drop for PackagedReads {
+    fn drop(&mut self) {
+        let request = self.request;
+        let done = ShellMenuEvent::PackagedDone { request };
+        let _ = self.tx.send(AppEvent::ShellMenu(done));
     }
 }
 
@@ -1155,35 +1532,7 @@ fn read_left_out(
 /// key still matches for other files.
 pub(crate) fn pin_key(path: &[&str]) -> String {
     path.iter()
-        .map(|label| {
-            let mut out = String::with_capacity(label.len());
-            let mut closing: Option<char> = None;
-            for c in label.chars() {
-                match closing {
-                    Some(end) if c == end => {
-                        out.push(c);
-                        closing = None;
-                    }
-                    Some(_) => {}
-                    None => {
-                        out.push(c);
-                        let end = match c {
-                            '"' => Some('"'),
-                            '“' => Some('”'),
-                            // CJK corner brackets, used in localized labels on zh/ja systems.
-                            '「' => Some('」'),
-                            '『' => Some('』'),
-                            _ => None,
-                        };
-                        if end.is_some() {
-                            out.push('…');
-                            closing = end;
-                        }
-                    }
-                }
-            }
-            out.trim().to_string()
-        })
+        .map(|label| crate::menu_names::without_quoted(label))
         .collect::<Vec<_>>()
         .join(" › ")
 }
@@ -1263,6 +1612,41 @@ pub(super) fn find_pinned<'a>(entries: &'a [MenuEntry], key: &str) -> Option<&'a
             MenuEntry::Submenu { children, .. } => find_pinned(children, key),
             _ => None,
         }
+    })
+}
+
+/// Whether the pinned command `key`, not found in `entries`, a menu read only partly, may still be
+/// in it. Where submenus were left to fill (when they open, or still filling when the menu was
+/// read), that is what wasn't read: `key` may be there only under one of them, and isn't if it is
+/// under one read in full or under none (#1290: TortoiseGit's pinned commands stayed in folders
+/// that aren't repositories, since its own submenu is filled only on opening and that made every
+/// missing command "maybe still there"). With no such submenu the menu was cut short elsewhere
+/// (the item limit), so anything may be missing from it (#278).
+pub(super) fn partly_read_may_have(entries: &[MenuEntry], key: &str) -> bool {
+    may_hold(entries, key) || !has_unread(entries)
+}
+
+/// Whether a submenu anywhere in `entries` wasn't read (nothing in it yet).
+fn has_unread(entries: &[MenuEntry]) -> bool {
+    entries.iter().any(|entry| match entry {
+        MenuEntry::Submenu { children, .. } => children.is_empty() || has_unread(children),
+        _ => false,
+    })
+}
+
+/// Whether `key` is under a submenu in `entries` not read yet, at any depth.
+fn may_hold(entries: &[MenuEntry], key: &str) -> bool {
+    entries.iter().any(|entry| match entry {
+        MenuEntry::Submenu {
+            children,
+            pin: Some(pin),
+            ..
+        } => {
+            key.strip_prefix(pin.as_str())
+                .is_some_and(|rest| rest.starts_with(" › "))
+                && (children.is_empty() || may_hold(children, key))
+        }
+        _ => false,
     })
 }
 
@@ -1446,6 +1830,37 @@ mod duplicate_tests {
         assert!(labels(&kept).contains(&"Bandizip"));
     }
 
+    /// A program listed twice by Windows' menu, as a submenu with the same name and rows (#1284):
+    /// once is enough. Another program's submenu of that name, with other rows, stays; a submenu
+    /// not read yet gives way to a read one.
+    #[test]
+    fn a_submenu_listed_twice_shows_once() {
+        let rows = |names: &[&str]| {
+            names
+                .iter()
+                .map(|n| shell_item(n, None))
+                .collect::<Vec<_>>()
+        };
+        let menu = vec![
+            shell_submenu("Bandizip", rows(&["Open", "Extract"])),
+            shell_item("Share", None),
+            shell_submenu("bandizip ", rows(&["Open", "Extract"])),
+            shell_submenu("Tools", rows(&["A"])),
+            shell_submenu("Tools", rows(&["B"])),
+        ];
+        let kept = without_duplicates(menu, &[], &[]);
+        assert_eq!(labels(&kept), ["Bandizip", "Share", "Tools", "Tools"]);
+        let menu = vec![
+            shell_submenu("Bandizip", Vec::new()),
+            shell_submenu("Bandizip", rows(&["Open"])),
+            shell_submenu("Zip", Vec::new()),
+            shell_submenu("Zip", Vec::new()),
+        ];
+        let kept = without_duplicates(menu, &[], &[]);
+        assert_eq!(labels(&kept), ["Bandizip", "Zip"]);
+        assert_eq!(submenu_signature(&kept[0]).map(|(_, r)| r.len()), Some(1));
+    }
+
     #[test]
     fn windows_open_with_goes_beside_arkes_submenu() {
         use MenuCommand as C;
@@ -1511,6 +1926,63 @@ mod duplicate_tests {
 
 #[cfg(test)]
 mod submenu_tests {
+    use super::super::MenuEntry;
+
+    fn submenu(label: &str, pin: &str, children: Vec<MenuEntry>) -> MenuEntry {
+        MenuEntry::Submenu {
+            label: label.to_owned().into(),
+            access: None,
+            enabled: true,
+            icon: None,
+            glyph: None,
+            children,
+            shell: true,
+            lazy: None,
+            key: None,
+            pin: Some(pin.to_owned()),
+        }
+    }
+
+    /// #1290: a pinned command missing from a menu read partly may only be under a submenu not
+    /// read yet; at the top, or under a submenu read in full, it isn't there.
+    #[test]
+    fn a_missing_pin_may_only_be_under_a_submenu_still_to_fill() {
+        use super::may_hold;
+        let unread = submenu("TortoiseGit", "TortoiseGit", Vec::new());
+        let read = submenu(
+            "7-Zip",
+            "7-Zip",
+            vec![
+                submenu("CRC", "7-Zip › CRC", Vec::new()),
+                MenuEntry::Separator,
+            ],
+        );
+        let entries = [unread, read];
+        assert!(may_hold(&entries, "TortoiseGit › Git 提交"));
+        assert!(!may_hold(&entries, "Git 同步..."), "at the top");
+        assert!(
+            !may_hold(&entries, "TortoiseGitX › a"),
+            "only a whole label counts"
+        );
+        assert!(
+            may_hold(&entries, "7-Zip › CRC › SHA-256"),
+            "under one still to fill"
+        );
+        assert!(
+            !may_hold(&entries, "7-Zip › Add to archive..."),
+            "under one read in full"
+        );
+        assert!(!may_hold(&[], "anything"));
+        // What callers ask: with nothing left to fill, the menu was cut short elsewhere (the item
+        // limit), so anything may be missing from it (#278).
+        let may_have = super::partly_read_may_have;
+        assert!(!may_have(&entries, "Git 同步..."));
+        assert!(may_have(&entries, "TortoiseGit › Git 提交"));
+        assert!(may_have(&[], "anything"));
+        let full = [submenu("7-Zip", "7-Zip", vec![MenuEntry::Separator])];
+        assert!(may_have(&full, "Git 同步..."));
+    }
+
     #[test]
     fn pin_keys_ignore_quoted_file_names() {
         use super::pin_key;

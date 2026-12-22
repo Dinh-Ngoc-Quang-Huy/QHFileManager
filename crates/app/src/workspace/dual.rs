@@ -241,12 +241,15 @@ impl Workspace {
         let active = views[focused].read(cx);
         let shared = if active.display.preview_pane && !active.columns_active() {
             let mins = [0, 1].map(|i| views[i].read(cx).bare_list_width());
+            let wants = [0, 1].map(|i| views[i].read(cx).comfy_list_width());
             crate::explorer::shared_preview(
                 self.last_viewport_width,
                 self.panes_width_hint(),
                 self.dual.ratio,
                 mins,
+                wants,
                 crate::prefs::preview_width(),
+                crate::prefs::preview_room(),
             )
         } else {
             None
@@ -262,6 +265,7 @@ impl Workspace {
                 active: i == focused,
                 peer: paths[1 - i].clone(),
                 synced: false,
+                syncable: false,
                 comparing: false,
                 pair_toggles: false,
                 right: i == 1,

@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use arke_core::Entry;
 use arke_core::archive::{ArchiveListing, archive_kind};
-use arke_core::filetype::{FileKind, file_kind, known_kind};
+use arke_core::filetype::{FileKind, known_kind};
 use arke_core::format::{format_size, type_label};
 use arke_core::text::TextEncoding;
 use gpui::{
@@ -22,7 +22,7 @@ use rust_i18n::t;
 
 use super::super::details::DateTexts;
 use super::super::sizes::Total;
-use super::super::{AppEvent, Services, kind_icon};
+use super::super::{AppEvent, Services, entry_icon, kind_icon, typed_icon};
 use super::load::{PdfCache, gzip_summary, shows_pixel_size};
 use super::quick_look::media_loading;
 use super::select::TextSelect;
@@ -56,9 +56,52 @@ pub(crate) struct PreviewProps {
     pub(crate) search_mode: bool,
     /// What a folder's contents leave out and how they are ordered: the list's own.
     pub(crate) show_hidden: bool,
+    /// The version of the hiding rules the list was made by (dot names, protected files).
+    pub(crate) hidden_rules: u32,
     pub(crate) sort: arke_core::SortSpec,
     /// The cursor's place in the list and the list's length, for Quick Look's bottom bar.
     pub(crate) position: (Option<usize>, usize),
+    /// The item's own icon, for an item with nothing to preview (#1138).
+    pub(crate) icon: PreviewIcon,
+}
+
+/// What the side preview shows for an item it has nothing else to show of (#1138): the icon the
+/// list draws for it (a program's or a shortcut's own, Windows' icon for its type), at the
+/// preview's size, from the shared media cache, which the pane asks for it after its list.
+/// Compared by the pictures' identity, so the props stay cheap to compare.
+#[derive(Clone, Default)]
+pub(crate) struct PreviewIcon {
+    /// The item it is for.
+    pub(crate) path: Option<PathBuf>,
+    /// The item's icon, once loaded.
+    pub(crate) image: Option<Arc<gpui::RenderImage>>,
+    /// With Arke's icons, the default app's icon that the type icon wears in a corner (#280).
+    pub(crate) badge: Option<Arc<gpui::RenderImage>>,
+}
+
+impl PartialEq for PreviewIcon {
+    fn eq(&self, other: &Self) -> bool {
+        let same =
+            |a: &Option<Arc<gpui::RenderImage>>, b: &Option<Arc<gpui::RenderImage>>| match (a, b) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            };
+        self.path == other.path
+            && same(&self.image, &other.image)
+            && same(&self.badge, &other.badge)
+    }
+}
+
+/// How big the preview draws an item's own icon (#1138): about File Explorer's preview, which
+/// shows a program's largest icon.
+pub(in crate::explorer) fn preview_icon_size() -> Pixels {
+    crate::theme::scaled_px(128.)
+}
+
+/// How big the preview draws Arke's icon for an item with nothing to preview.
+pub(in crate::explorer) fn nothing_icon_size() -> Pixels {
+    crate::theme::scaled_px(64.)
 }
 
 /// What the preview asks of the pane it belongs to: the list, navigation and the item's commands
@@ -73,6 +116,8 @@ pub(crate) enum PreviewEvent {
     },
     /// Open with: the system's app chooser for `path`.
     OpenWith(PathBuf),
+    /// Ask for the password of the archive this file is in.
+    GivePassword(PathBuf),
     /// Copy the item's path.
     CopyPath { path: PathBuf, is_dir: bool },
     /// The item's Properties.
@@ -145,7 +190,18 @@ impl PreviewPane {
             self.look_first.get_mut().take();
         }
         if self.props != props {
+            let hides = |p: &PreviewProps| (p.show_hidden, p.hidden_rules);
+            let hiding_changed = hides(&self.props) != hides(&props);
             self.props = props;
+            // A folder's contents are listed again, as the list itself is.
+            let folder = self
+                .preview
+                .as_ref()
+                .filter(|p| hiding_changed && p.entry.is_dir_like())
+                .map(|p| (p.path.clone(), p.entry.clone()));
+            if let Some((path, entry)) = folder {
+                self.start_preview(path, entry, self.pdf_target(), cx);
+            }
             cx.notify();
         }
     }
@@ -225,15 +281,22 @@ pub(crate) struct Previewer {
     /// Bumped by every read; a result of an older one is dropped when it arrives.
     pub(crate) generation: u64,
     pub(super) task: Option<gpui::Task<()>>,
+    /// The unpacking of a file in an archive for the read in flight: it stops when that isn't
+    /// wanted any more.
+    pub(super) unpacking: Arc<crate::shell::OpProgress>,
+    /// A file in an archive that was previewed from a copy on the disk, and the copy.
+    pub(super) unpacked: Option<(PathBuf, PathBuf)>,
     /// Quick Look actual-size mode.
     pub(super) zoom: Zoom,
     /// Recently rendered PDF pages, so paging back and moving between files is instant.
     pub(super) pdf_cache: PdfCache,
     /// The previewed video's or audio file's details, and the read they came from.
     pub(super) media: Option<(u64, arke_core::media_info::MediaDetails)>,
-    /// The video Quick Look plays (#37), and the sound the next one starts with.
+    /// The video Quick Look plays (#37), its sound, and the change to the sound about to be
+    /// written to the settings.
     pub(super) video: Option<super::video::VideoView>,
     pub(super) sound: super::video::Sound,
+    pub(super) sound_save: Option<gpui::Task<()>>,
     /// The video's fullscreen: asked for, and carried out on the window.
     pub(super) full: super::video::FullScreen,
     /// Height the pane's frame got at the last layout (less than asked for in a short window), so
@@ -262,6 +325,9 @@ pub(crate) struct Previewer {
     pub(super) look_card_press: bool,
     /// The size of everything in the folder on screen, worked out in the background.
     pub(super) folder_total: super::folder_total::FolderTotal,
+    /// The picture shown before the item now loading: Quick Look keeps drawing it while the next
+    /// one loads, rather than a blank stage between them (#1184). Until anything else is shown.
+    pub(super) leaving: Option<Preview>,
 }
 
 impl Previewer {
@@ -269,11 +335,14 @@ impl Previewer {
         Self {
             generation: 0,
             task: None,
+            unpacking: Arc::default(),
+            unpacked: None,
             zoom: Zoom::default(),
             pdf_cache: PdfCache,
             media: None,
             video: None,
             sound: super::video::Sound::default(),
+            sound_save: None,
             full: super::video::FullScreen::default(),
             frame_h: Rc::default(),
             split: Rc::default(),
@@ -289,6 +358,7 @@ impl Previewer {
             look_drag: None,
             look_card_press: false,
             folder_total: super::folder_total::FolderTotal::default(),
+            leaving: None,
         }
     }
 
@@ -297,7 +367,14 @@ impl Previewer {
     pub(super) fn next_generation(&mut self) -> u64 {
         self.generation += 1;
         self.stop_folder_total();
+        self.stop_unpacking();
         self.generation
+    }
+
+    /// The file being unpacked for a preview isn't wanted any more.
+    pub(super) fn stop_unpacking(&mut self) {
+        self.unpacked = None;
+        std::mem::take(&mut self.unpacking).request_cancel();
     }
 
     /// Drops the read in flight, and its result should it arrive anyway.
@@ -305,12 +382,20 @@ impl Previewer {
         self.generation += 1;
         self.task = None;
         self.stop_folder_total();
+        self.stop_unpacking();
     }
 
     /// The boundary under the pane's frame is being dragged.
     #[cfg(test)]
     pub(super) fn dragging(&self) -> bool {
         self.split.get().held
+    }
+}
+
+impl Drop for Previewer {
+    /// The tab is closed: nobody sees what is being unpacked for it.
+    fn drop(&mut self) {
+        self.unpacking.request_cancel();
     }
 }
 
@@ -341,6 +426,23 @@ pub(super) const PDF_FRAME_RATIO: f32 = 1.3;
 pub(super) fn pane_frame_min_h() -> gpui::Pixels {
     crate::theme::scaled_px(96.)
 }
+/// The tallest frame the layout gives: `screen_h` with the details folded away (the frame takes
+/// the column), else the height the user dragged the boundary to, else the `auto` one. Never less
+/// than the least height: a window tool can roll the window up to its title bar, and a part of
+/// that is less (#1625).
+pub(super) fn frame_cap_h(
+    auto: gpui::Pixels,
+    screen_h: gpui::Pixels,
+    info_hidden: bool,
+    dragged: Option<gpui::Pixels>,
+) -> gpui::Pixels {
+    let cap = if info_hidden {
+        screen_h
+    } else {
+        dragged.unwrap_or(auto)
+    };
+    cap.max(pane_frame_min_h())
+}
 /// The frame height for a picture of `content` pixels (`None`: not a picture): `frame_h`, or less
 /// when the picture fitted to `frame_w` is shorter, but never below the smallest frame.
 pub(super) fn hugged_frame_h(
@@ -366,6 +468,18 @@ impl PreviewPane {
     /// Height of the pane's frame for a PDF: page-shaped, but leaving room for the details below.
     pub(super) fn pdf_frame_h(&self, width: Pixels) -> Pixels {
         (width * PDF_FRAME_RATIO).min(self.props.screen.0.height * 0.55)
+    }
+
+    /// The tallest the frame gets for a PDF at `width`, as the layout will give it: the dragged
+    /// height, the whole window with the details folded away, or the automatic one. The page is
+    /// rendered for this box, so a taller frame never stretches a smaller picture (#1397).
+    pub(super) fn pdf_frame_cap_h(&self, width: Pixels) -> Pixels {
+        frame_cap_h(
+            self.pdf_frame_h(width),
+            self.props.screen.0.height,
+            crate::prefs::preview_info_hidden(),
+            self.dragged_frame_h(),
+        )
     }
 
     /// Pixel size of what the body draws as one picture (images, SVG, video thumbnails, a
@@ -427,7 +541,26 @@ impl PreviewPane {
     /// left, the item's actions as icon buttons on the right. The row wraps: when the name and the
     /// actions don't fit side by side (a narrow pane, a long name), the actions move to a line of
     /// their own and the name gets the whole width, wrapping instead of being cut.
-    pub(super) fn pane_title(preview: &Preview, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn pane_title(&self, preview: &Preview, cx: &mut Context<Self>) -> AnyElement {
+        // A shortcut or link has no icon of Arke's that says what it opens: its own, as in the list.
+        let own = &self.props.icon;
+        let leads = known_kind(&preview.path, &preview.entry) == FileKind::Shortcut
+            || crate::media::is_file_link(&preview.entry);
+        let icon = own
+            .image
+            .as_ref()
+            .filter(|_| own.path.as_deref() == Some(preview.path.as_path()))
+            .filter(|_| leads)
+            .map_or_else(
+                || preview_icon(preview, theme::icon_lg()),
+                |image| {
+                    img(Arc::clone(image))
+                        .debug_selector(|| "pane-own-icon".to_owned())
+                        .size(theme::icon_lg())
+                        .object_fit(ObjectFit::Contain)
+                        .into_any_element()
+                },
+            );
         div()
             .flex()
             .flex_wrap()
@@ -444,10 +577,7 @@ impl PreviewPane {
                     .flex()
                     .items_start()
                     .gap(theme::s_12())
-                    .child(div().flex_none().child(kind_icon(
-                        known_kind(&preview.path, &preview.entry),
-                        theme::icon_lg(),
-                    )))
+                    .child(div().flex_none().child(icon))
                     .child(
                         div()
                             .debug_selector(|| "pane-name".into())
@@ -557,6 +687,8 @@ impl PreviewPane {
         };
         // In search results the item's folder isn't the one on screen: its location goes there.
         let reveal = self.props.search_mode;
+        // A folder's size not worked out: its row's value is a link that works it out (#991).
+        let size = (self.folder_total() == Some(Total::Ask)).then(|| t!("col.size").into_owned());
         let rows = self.preview_details(preview);
         let label_w = detail_label_w(rows.iter().map(|(key, _)| key.as_str()));
         div()
@@ -569,6 +701,7 @@ impl PreviewPane {
                 let spoken = crate::a11y::active().then(|| format!("{key}: {value}"));
                 let icon = detail_icon(&key);
                 let link = reveal && key == location;
+                let calculate = size.as_ref() == Some(&key);
                 let date = dates
                     .iter()
                     .find(|(label, _)| *label == key)
@@ -633,6 +766,8 @@ impl PreviewPane {
                                         "menu.open_file_location"
                                     ))),
                             )
+                        } else if calculate {
+                            d.child(Self::calculate_link(value, cx))
                         } else {
                             d.child(value)
                         }
@@ -641,15 +776,34 @@ impl PreviewPane {
             .into_any_element()
     }
 
+    /// "Calculate" in the size row (#991): works out the folder's size on a click. Underlined at
+    /// rest too, or among plain values it would read as one.
+    fn calculate_link(value: gpui::Div, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        value
+            .id("pane-calculate-size")
+            .debug_selector(|| "pane-calculate-size".to_owned())
+            .a11y(gpui::Role::Button, t!("sel.calculate"))
+            .cursor_pointer()
+            .underline()
+            .hover(|s| s.text_color(theme::text()))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.ask_folder_total(cx)))
+    }
+
     /// The size row's value: a file's size, or everything inside a folder, worked out for this
     /// one folder in the background; "Calculating…" meanwhile, also while the contents are still
-    /// being read, so the details don't move when they come in (#290). `None`: no row.
+    /// being read, so the details don't move when they come in (#290). "Calculate" when it waits
+    /// to be asked for (`folder_total.rs`). `None`: no row.
     fn size_row(&self, preview: &Preview) -> Option<String> {
         if !preview.entry.is_dir_like() {
             return Some(format_size(preview.entry.size));
         }
         match self.folder_total() {
             Some(Total::Known(bytes)) => Some(format_size(bytes)),
+            // A link: worked out on a click (#991, see `pane_info`).
+            Some(Total::Ask) => Some(t!("sel.calculate").into_owned()),
+            None if self.totals_on_request() && matches!(preview.body, PreviewBody::Loading(_)) => {
+                Some(t!("sel.calculate").into_owned())
+            }
             Some(Total::Calculating) | None
                 if matches!(
                     preview.body,
@@ -713,6 +867,12 @@ impl PreviewPane {
                     arke_core::media_info::format_bitrate(bitrate),
                 ));
             }
+            if let Some(rate) = media.frame_rate {
+                rows.push((
+                    t!("preview.frame_rate").to_string(),
+                    arke_core::media_info::format_frame_rate(rate),
+                ));
+            }
         }
         if let PreviewBody::Gzip(inner)
         | PreviewBody::Text {
@@ -734,10 +894,10 @@ impl PreviewPane {
             ));
         }
         if let Some(t) = preview.entry.created {
-            rows.push((t!("col.created").to_string(), shell.format_time(t)));
+            rows.push((t!("col.created").to_string(), shell.format_time_long(t)));
         }
         if let Some(t) = preview.entry.modified {
-            rows.push((t!("col.modified").to_string(), shell.format_time(t)));
+            rows.push((t!("col.modified").to_string(), shell.format_time_long(t)));
         }
         if let PreviewBody::Pdf(view) = &preview.body {
             rows.push((
@@ -748,10 +908,8 @@ impl PreviewPane {
         rows.extend(super::office::details(&preview.body));
         rows.push((
             t!("col.location").to_string(),
-            preview
-                .path
-                .parent()
-                .map_or_default(|p| p.display().to_string()),
+            arke_core::path::folder_of(&preview.path)
+                .map_or_default(|folder| arke_core::path::shown_text(&folder)),
         ));
         rows
     }
@@ -820,6 +978,43 @@ impl PreviewPane {
             .into_any_element()
     }
 
+    /// For an item with nothing to preview, the icon the list draws for it (#1138), once the
+    /// pane handed it over ([`PreviewProps::icon`]): a program's own icon, Windows' icon for its
+    /// type, or Arke's with the default app's in its corner. `None` to draw the plain body.
+    fn own_icon(&self, preview: &Preview) -> Option<AnyElement> {
+        let icon = &self.props.icon;
+        if !matches!(preview.body, PreviewBody::Nothing)
+            || icon.path.as_deref() != Some(preview.path.as_path())
+        {
+            return None;
+        }
+        let visual = match (&icon.image, &icon.badge) {
+            (Some(image), _) => img(Arc::clone(image))
+                .size(preview_icon_size())
+                .max_w_full()
+                .max_h_full()
+                .flex_none()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element(),
+            (None, Some(badge)) => super::super::view::cells::with_app_badge(
+                preview_icon(preview, nothing_icon_size()),
+                Some(Arc::clone(badge)),
+                nothing_icon_size(),
+            ),
+            (None, None) => return None,
+        };
+        Some(
+            div()
+                .debug_selector(|| "preview-own-icon".to_owned())
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(visual)
+                .into_any_element(),
+        )
+    }
+
     /// `frame_ratio`: width over height of the frame the body is drawn in. Text is selectable on
     /// `select`'s surface.
     pub(super) fn preview_body(
@@ -857,10 +1052,7 @@ impl PreviewPane {
                 .px(theme::s_12())
                 .text_size(theme::fs_12())
                 .text_color(theme::text_subtle())
-                .child(kind_icon(
-                    known_kind(&preview.path, &preview.entry),
-                    crate::theme::scaled_px(64.),
-                ))
+                .child(preview_icon(preview, crate::theme::scaled_px(64.)))
                 .child(div().text_center().child(gzip_summary(inner)))
                 .into_any_element(),
             PreviewBody::Markdown(text, images) => div()
@@ -913,22 +1105,74 @@ impl PreviewPane {
                 .px(theme::s_12())
                 .text_size(theme::fs_12())
                 .text_color(theme::text_subtle())
-                .child(kind_icon(
-                    known_kind(&preview.path, &preview.entry),
-                    crate::theme::scaled_px(32.),
-                ))
+                .child(preview_icon(preview, crate::theme::scaled_px(32.)))
                 .child(div().text_center().child(reason.clone()))
                 .into_any_element(),
+            // Drawn with its button by [`Self::locked_body`].
+            PreviewBody::Locked => div().into_any_element(),
             PreviewBody::Nothing => div()
                 .size_full()
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(kind_icon(
-                    known_kind(&preview.path, &preview.entry),
-                    crate::theme::scaled_px(64.),
-                ))
+                .child(preview_icon(preview, nothing_icon_size()))
                 .into_any_element(),
+        }
+    }
+
+    /// A file whose archive needs its password: a line that says so, and the button to give it.
+    fn locked_body(cx: &Context<Self>) -> AnyElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(theme::s_8())
+            .px(theme::s_12())
+            .text_center()
+            .text_size(theme::fs_12())
+            .text_color(theme::text_subtle())
+            .child(
+                gpui::svg()
+                    .path(crate::assets::Icon::Lock.path())
+                    .size(crate::theme::scaled_px(32.))
+                    .text_color(theme::text_subtle()),
+            )
+            .child(t!("preview.locked").into_owned())
+            .child(Self::password_button("preview-password", false, cx))
+            .into_any_element()
+    }
+
+    /// "Enter password", for the archive the item on screen is in; `primary` in Quick Look.
+    pub(super) fn password_button(
+        id: &'static str,
+        primary: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        use crate::components::{Button, ButtonSize, ButtonVariant};
+        let button = Button::new(id, t!("archive_password.title").into_owned());
+        let button = if primary {
+            button
+                .variant(ButtonVariant::Primary)
+                .size(ButtonSize::Regular)
+        } else {
+            button
+        };
+        button
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                if let Some(preview) = &this.preview {
+                    cx.emit(PreviewEvent::GivePassword(preview.path.clone()));
+                }
+            }))
+            .into_any_element()
+    }
+
+    /// The password was given: the file that waited for it is read again when the pane draws it.
+    pub(in crate::explorer) fn unlocked(&mut self, cx: &mut Context<Self>) {
+        let locked = |p: &Preview| matches!(p.body, PreviewBody::Locked);
+        if self.preview.as_ref().is_some_and(locked) {
+            self.clear(cx);
         }
     }
 
@@ -980,8 +1224,8 @@ impl PreviewPane {
                     .items_center()
                     .gap(theme::s_8())
                     .rounded(theme::r_8())
-                    .when(entry.is_hidden(), |d| d.text_color(theme::text_subtle()))
-                    .child(kind_icon(file_kind(entry), theme::icon() * scale))
+                    .when(entry.dimmed(), |d| d.text_color(theme::text_subtle()))
+                    .child(entry_icon(entry, theme::icon() * scale))
                     .child(
                         div()
                             .flex_1()
@@ -1057,20 +1301,19 @@ impl PreviewPane {
             .iter()
             .enumerate()
             .map(|(ix, item)| {
+                // Names are drawn on one line: a line feed in one would overlap the next row (#1955).
                 let (dir, name) = match item.path.rsplit_once('/') {
-                    Some((dir, name)) => (Some(format!("{dir}/")), name.to_owned()),
-                    None => (None, item.path.clone()),
+                    Some((dir, name)) => (
+                        Some(format!("{}/", arke_core::archive::one_line(dir))),
+                        arke_core::archive::one_line(name).into_owned(),
+                    ),
+                    None => (None, arke_core::archive::one_line(&item.path).into_owned()),
                 };
-                let kind = if item.is_dir {
-                    FileKind::Folder
+                let side = theme::icon() * scale;
+                let icon = if item.is_dir {
+                    kind_icon(FileKind::Folder, side)
                 } else {
-                    file_kind(&Entry::new(
-                        name.as_str(),
-                        arke_core::EntryKind::File,
-                        item.size,
-                        None,
-                        0,
-                    ))
+                    super::super::path_icon(Path::new(&name), side)
                 };
                 div()
                     .id(("archive-row", ix))
@@ -1080,7 +1323,7 @@ impl PreviewPane {
                     .flex_none()
                     .items_center()
                     .gap(theme::s_8())
-                    .child(kind_icon(kind, theme::icon() * scale))
+                    .child(icon)
                     .child(
                         div()
                             .flex_1()
@@ -1318,10 +1561,11 @@ impl PreviewPane {
                         .flex()
                         .items_start()
                         .gap(theme::s_8())
-                        .child(div().flex_none().child(kind_icon(
-                            known_kind(&preview.path, &preview.entry),
-                            crate::theme::scaled_px(20.),
-                        )))
+                        .child(
+                            div()
+                                .flex_none()
+                                .child(preview_icon(preview, crate::theme::scaled_px(20.))),
+                        )
                         .child(
                             // Wraps like a file's name, so a narrow pane shows all of it.
                             div()
@@ -1356,7 +1600,8 @@ impl PreviewPane {
         // PDFs get a page-shaped frame from the start, so the layout doesn't jump once it renders.
         let paged = known_kind(&preview.path, &preview.entry) == FileKind::Pdf
             || super::office::page_shaped(&preview.entry);
-        let auto_h = if paged && !matches!(preview.body, PreviewBody::Cloud) {
+        let blank = matches!(preview.body, PreviewBody::Cloud | PreviewBody::Locked);
+        let auto_h = if paged && !blank {
             self.pdf_frame_h(frame_w)
         } else {
             self.image_frame_h(frame_w)
@@ -1370,16 +1615,13 @@ impl PreviewPane {
         } else {
             self.dragged_frame_h()
         };
+        let cap = frame_cap_h(auto_h, self.props.screen.0.height, info_hidden, dragged);
         // A picture with a known shape doesn't get a frame taller than it is at this width, so
-        // the boundary handle sits right under it.
+        // the boundary handle sits right under it. Like `cap`, never less than the least height.
         let frame_h = if info_hidden {
-            self.props.screen.0.height
+            cap
         } else {
-            hugged_frame_h(
-                dragged.unwrap_or(auto_h),
-                frame_w,
-                Self::content_size(&preview.body),
-            )
+            hugged_frame_h(cap, frame_w, Self::content_size(&preview.body))
         };
         // The frame takes up to `frame_h` and gives height back in a short window, so the name and
         // details below it stay on screen. PDF pages fit the height it got (measured at the last
@@ -1469,6 +1711,10 @@ impl PreviewPane {
                                 &self.previewer.scroll,
                                 &self.previewer.scrollbar,
                             )
+                        } else if let Some(icon) = self.own_icon(preview) {
+                            icon
+                        } else if matches!(preview.body, PreviewBody::Locked) {
+                            Self::locked_body(cx)
                         } else {
                             let body = Self::preview_body(
                                 preview,
@@ -1506,7 +1752,7 @@ impl PreviewPane {
                     }),
             )
             .children((!info_hidden).then(|| self.preview_split_handle(cx)))
-            .child(div().flex_none().child(Self::pane_title(preview, cx)))
+            .child(div().flex_none().child(self.pane_title(preview, cx)))
             .child(self.pane_info_block(preview, cx))
             .into_any_element()
     }
@@ -1665,6 +1911,7 @@ pub(super) fn detail_icon(key: &str) -> Option<crate::assets::Icon> {
         ("preview.dimensions", Icon::Dimensions),
         ("preview.duration", Icon::History),
         ("preview.bitrate", Icon::Bolt),
+        ("preview.frame_rate", Icon::KfVideos),
         ("preview.taken", Icon::Image),
         ("preview.camera", Icon::Camera),
         ("preview.lens", Icon::Lens),
@@ -1752,6 +1999,15 @@ pub(super) fn loading_skeleton(since: std::time::Instant) -> AnyElement {
                 )
         }));
     pulsing(bars, "preview-skeleton-pulse")
+}
+
+/// The previewed file's type icon, by what its content was found to be where its name doesn't say.
+pub(super) fn preview_icon(preview: &Preview, size: gpui::Pixels) -> AnyElement {
+    typed_icon(
+        known_kind(&preview.path, &preview.entry),
+        preview.entry.extension(),
+        size,
+    )
 }
 
 /// Loading a picture or a video frame: draw nothing for the first moment, then a blank pulsing

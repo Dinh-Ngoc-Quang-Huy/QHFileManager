@@ -44,6 +44,7 @@ use super::scope::Scope;
 use super::{Explorer, ExplorerEvent, FocusFilter, GoUp};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
+use crate::chrome::ChromeExt as _;
 use crate::theme;
 use crate::workspace::TooltipBelowExt as _;
 
@@ -109,16 +110,48 @@ pub(crate) fn tabs_in_title_bar_of(settings: &crate::settings::Settings) -> bool
 struct PathBoxSlot {
     path: Rc<Cell<Bounds<Pixels>>>,
     bar: Rc<Cell<Bounds<Pixels>>>,
-    title: Rc<Cell<Option<(Pixels, Pixels)>>>,
+    title: Rc<Cell<Option<TitlePlace>>>,
 }
 
 impl gpui::Global for PathBoxSlot {}
 
+/// Where a folder tab drew its search box in the title row, and how wide the row and the window
+/// were then.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct TitlePlace {
+    /// From the row's start.
+    inset: Pixels,
+    width: Pixels,
+    row: Pixels,
+    window: Pixels,
+}
+
 /// Where a page's own title row puts its search box: as far into the row (from where the page's
 /// name starts) and as wide as a folder tab's search box was drawn last, so switching between
 /// them leaves it in place. `None` before a folder's title row was drawn.
-pub(crate) fn title_search_place(cx: &gpui::App) -> Option<(Pixels, Pixels)> {
-    cx.try_global::<PathBoxSlot>()?.title.get()
+///
+/// A window resized on a page since (maximized there) has a wider or narrower row than the
+/// folder's was: the box keeps to its middle as the folder's would, at the width the folder's
+/// would have at rest, rather than stay where the old row had it.
+pub(crate) fn title_search_place(window: &Window, cx: &gpui::App) -> Option<(Pixels, Pixels)> {
+    let place = cx.try_global::<PathBoxSlot>()?.title.get()?;
+    Some(place.resized(window.viewport_size().width))
+}
+
+impl TitlePlace {
+    /// The place in a window `window` wide, the row wider or narrower by as much.
+    fn resized(self, window: Pixels) -> (Pixels, Pixels) {
+        let grown = window - self.window;
+        if grown == px(0.) {
+            return (self.inset, self.width);
+        }
+        let rest = |row: Pixels| (row * SEARCH_SHARE).clamp(search_rest_min(), search_rest_max());
+        let row = (self.row + grown).max(px(0.));
+        let at_rest = (self.width - rest(self.row)).abs() < px(0.5);
+        let width = if at_rest { rest(row) } else { self.width };
+        let inset = self.inset + (grown - (width - self.width)) / 2.;
+        (inset.max(px(0.)), width)
+    }
 }
 
 /// How wide a page's name is drawn in its title row (strong, at the row's text size).
@@ -225,8 +258,8 @@ pub(crate) struct TopRow {
     /// The search box was being typed in when the last press on it began.
     search_typing_on_press: bool,
     /// What the search box's placeholder was made for: the scope, the folder it names, and
-    /// whether it is the short one.
-    placeholder_for: Option<(Scope, Option<String>, bool)>,
+    /// whether it is the short one, and the key it names (it may be changed in Settings).
+    placeholder_for: Option<(Scope, Option<String>, bool, Option<String>)>,
     /// What the path box showed at the last frame (`true`: the search), to tell a screen reader
     /// when it switches.
     path_shown: Option<bool>,
@@ -366,7 +399,7 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) {
         let locale = rust_i18n::locale();
-        let full = self.filter_placeholder(&locale, false);
+        let full = self.filter_placeholder(&locale, false, cx);
         let normal = gpui::FontWeight::NORMAL;
         // Padding and border, the magnifier and the gaps around the text, and the scope chip.
         let chrome = theme::s_12()
@@ -385,12 +418,13 @@ impl Explorer {
             self.scope(),
             self.search_in_name().or_else(|| self.folder_label()),
             short,
+            crate::commands::key_now("focus_filter", cx),
         );
         if self.top_row.placeholder_for.as_ref() == Some(&key) {
             return;
         }
         let text = if short {
-            self.filter_placeholder(&locale, true)
+            self.filter_placeholder(&locale, true, cx)
         } else {
             full
         };
@@ -401,6 +435,10 @@ impl Explorer {
 
     /// The window's title row, drawn by the active pane (see the module docs). With tabs on top
     /// it is the same; the tab strip goes under it.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "The row's parts from one end to the other"
+    )]
     pub(crate) fn render_title_row(
         &mut self,
         title: &TitleLayout,
@@ -421,7 +459,12 @@ impl Explorer {
         });
         // Where the pages put their search box in their own title row (`title_search_place`).
         if let Some(lead) = lead {
-            let place = (middle.left() - row.left() + lead, width);
+            let place = TitlePlace {
+                inset: middle.left() - row.left() + lead,
+                width,
+                row: row.size.width,
+                window: window.viewport_size().width,
+            };
             cx.default_global::<PathBoxSlot>().title.set(Some(place));
         }
         let mut controls: Vec<AnyElement> = Vec::new();
@@ -446,7 +489,10 @@ impl Explorer {
                             t!("filter.placeholder"),
                         )
                         .into_div()
-                        .aria_keyshortcuts("Ctrl+F")
+                        .when_some(
+                            crate::commands::key_now("focus_filter", cx),
+                            gpui::StatefulInteractiveElement::aria_keyshortcuts,
+                        )
                         .tooltip_below(t!("filter.placeholder").into_owned())
                         .on_click(cx.listener(
                             |this, _: &ClickEvent, window, cx| {
@@ -544,8 +590,8 @@ impl Explorer {
             .into_any_element()
     }
 
-    /// Empty title bar between controls: drags the window and maximizes on double click (the
-    /// system handles both through the caption hit test); right click opens the window menu.
+    /// Empty title bar between controls: drags the window and maximizes on double click
+    /// (`chrome::ChromeExt::caption_area`); right click opens the window menu.
     ///
     /// Only ever a sibling of controls: the system asks GPUI about the topmost window control
     /// area under the pointer, so a drag area around a control would take its clicks.
@@ -557,7 +603,7 @@ impl Explorer {
             .id(id)
             .flex_none()
             .h_full()
-            .window_control_area(gpui::WindowControlArea::Drag)
+            .caption_area(gpui::WindowControlArea::Drag)
             // Click on empty title bar space ends path editing (not consumed, so the window still
             // drags).
             .on_mouse_down(
@@ -609,7 +655,7 @@ impl Explorer {
         // The bar is the pane's own again, not Home's.
         self.path_bar.home = None;
         // From a drive's root Up goes to Home (#878).
-        let can_up = self.can_go_up();
+        let can_up = self.can_go_up(cx);
         // How the row fits (#388, #474, #528), from the pane's width alone: the path bar keeps
         // its share whatever folder it shows, and collapses levels to fit its box.
         let selecting = !self.search.mode && !self.selection.is_empty();
@@ -617,7 +663,7 @@ impl Explorer {
         self.row_fold.row = Some(fold);
         // A path bar squeezed narrow (as laid out on the last frame) keeps only the current
         // folder.
-        let slot = self.path_bar.slot.get();
+        let slot = self.path_bar.room();
         let compact = fold.squeezed && slot > px(0.) && slot < path_compact_below();
         // Tabs in the title bar: the path box doubles as the search box, in the same slot.
         let search = self.path_shows_search(window, cx);
@@ -644,7 +690,7 @@ impl Explorer {
             "up",
             Icon::ArrowUp,
             can_up,
-            t!("nav.up"),
+            crate::commands::with_key(t!("nav.up"), "go_up", cx),
             cx.listener(|this, _: &ClickEvent, w, cx| this.go_up(&GoUp, w, cx)),
         )
         .into_any_element();
@@ -729,8 +775,14 @@ impl Explorer {
         self.path_bar.home = Some(home);
         let path = self.render_path_slot(false, false, window, cx);
         let overlays = self.render_path_overlays(window, cx);
-        let up = super::ghost_button("up", Icon::ArrowUp, false, t!("nav.up"), |_, _, _| {})
-            .into_any_element();
+        let up = super::ghost_button(
+            "up",
+            Icon::ArrowUp,
+            false,
+            crate::commands::with_key(t!("nav.up"), "go_up", cx),
+            |_, _, _| {},
+        )
+        .into_any_element();
         // The navigation group where a folder's pane bar has it (moved there, or there because
         // the sidebar isn't drawn): Back steps through the pane's history, Home included, as
         // Alt+Left does here. Not while the layout editor is open, which arranges the pane bar.
@@ -823,11 +875,13 @@ impl Explorer {
     /// The magnifier at the end of the path box (tabs in the title bar): opens the search in the
     /// same box, as Ctrl+F does.
     pub(super) fn path_search_magnifier(cx: &mut Context<Self>) -> AnyElement {
-        crate::components::IconButton::new("path-search", Icon::Search, t!("filter.placeholder"))
+        let tip = crate::commands::with_key(t!("filter.placeholder"), "focus_filter", cx);
+        let key = crate::commands::key_now("focus_filter", cx);
+        crate::components::IconButton::new("path-search", Icon::Search, tip.clone())
             .size(crate::components::IconButtonSize::Compact)
             .into_div()
-            .aria_keyshortcuts("Ctrl+F")
-            .tooltip_below(t!("filter.placeholder").into_owned())
+            .when_some(key, gpui::StatefulInteractiveElement::aria_keyshortcuts)
+            .tooltip_below(tip)
             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                 // Not a click on the bar, which would start editing the path.
                 cx.stop_propagation();

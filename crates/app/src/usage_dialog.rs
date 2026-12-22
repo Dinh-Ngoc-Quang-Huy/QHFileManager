@@ -30,7 +30,11 @@ actions!(usage_dialog, [UsageCancel, UsageDelete]);
 const CONTEXT: &str = "UsageDialog";
 
 const ROW_H: f32 = 22.;
+/// The lists' height where the window has room, and the least they keep in a low one.
 const LIST_H: f32 = 270.;
+const LIST_MIN_H: f32 = 110.;
+/// What the dialog needs besides the lists: title, drives, map, buttons and a margin.
+const AROUND_LISTS: f32 = 600.;
 const MAP_W: f32 = 1110.;
 const MAP_H: f32 = 210.;
 /// Maximum leaf tiles drawn on the treemap so hover and repaint stay instant.
@@ -149,6 +153,8 @@ pub(crate) struct UsageDialog {
     picks: Vec<Pick>,
     cancel: Arc<AtomicBool>,
     tree_scroll: UniformListScrollHandle,
+    /// The lists' height in the window as it is now.
+    list_h: f32,
     files_scroll: UniformListScrollHandle,
     leaving: bool,
     focus: FocusHandle,
@@ -198,7 +204,7 @@ fn tint(ix: usize) -> Hsla {
     } else {
         ((ix as f32) * 0.618_034 + 0.075) % 1.
     };
-    gpui::hsla(hue, 0.68, 0.48, 1.)
+    theme::map_tint(hue)
 }
 
 /// A rectangle: x, y, width, height.
@@ -309,6 +315,133 @@ fn flatten(
     out
 }
 
+/// What a folder's area of the treemap is shared among.
+enum MapEntry<'a> {
+    Dir(u32, u64),
+    File(&'a str, u64),
+    /// Its smaller files, together.
+    Rest(u64),
+}
+
+impl MapEntry<'_> {
+    const fn bytes(&self) -> u64 {
+        match *self {
+            Self::Dir(_, b) | Self::File(_, b) | Self::Rest(b) => b,
+        }
+    }
+}
+
+/// What folder `id` holds, biggest first.
+fn map_entries(tree: &Tree, id: u32) -> Vec<MapEntry<'_>> {
+    let node = &tree.nodes[id as usize];
+    let dirs = node.children.iter().take(60).map(|&child| {
+        let bytes = tree.nodes[child as usize].bytes;
+        MapEntry::Dir(child, bytes)
+    });
+    let files = node
+        .top_files
+        .iter()
+        .map(|(name, bytes)| MapEntry::File(name, *bytes));
+    let listed: u64 = node.top_files.iter().map(|(_, bytes)| *bytes).sum();
+    let rest = MapEntry::Rest(node.own_bytes.saturating_sub(listed));
+    let mut entries: Vec<MapEntry<'_>> = dirs
+        .chain(files)
+        .chain([rest])
+        .filter(|e| e.bytes() > 0)
+        .collect();
+    entries.sort_by_key(|e| std::cmp::Reverse(e.bytes()));
+    entries
+}
+
+/// Lays the treemap out: a frame per folder, a tile per file.
+struct MapLayout<'a> {
+    tree: &'a Tree,
+    color_of: &'a dyn Fn(&str) -> Hsla,
+    frames: &'a mut Vec<MapFrame>,
+    tiles: &'a mut Vec<MapTile>,
+}
+
+impl MapLayout<'_> {
+    /// The area left for what folder `id` holds, after its frame and name.
+    fn frame(&mut self, id: u32, rect: Rect, depth: usize) -> Rect {
+        let (x, y, w, h) = rect;
+        if depth == 0 {
+            return (x + 1., y + 1., w - 2., h - 2.);
+        }
+        let node = &self.tree.nodes[id as usize];
+        let show_label = w >= 48. && h >= 26.;
+        let name = if id == 0 {
+            self.tree.root.display().to_string()
+        } else {
+            node.name.to_string()
+        };
+        self.frames.push(MapFrame {
+            rect,
+            dir: id,
+            label: format!("{name} ({})", size(node.bytes)),
+            show_label,
+        });
+        if show_label {
+            (x + 1., y + 13., w - 2., h - 14.)
+        } else {
+            (x + 1., y + 1., w - 2., h - 2.)
+        }
+    }
+
+    fn folder(&mut self, id: u32, rect: Rect, depth: usize) {
+        if self.tiles.len() >= MAP_MAX_TILES {
+            return;
+        }
+        let tree = self.tree;
+        let inner = self.frame(id, rect, depth);
+        if inner.2 < 2. || inner.3 < 2. {
+            return;
+        }
+        let entries = map_entries(tree, id);
+        if entries.is_empty() {
+            return;
+        }
+        #[expect(clippy::cast_precision_loss, reason = "Treemap areas")]
+        let values: Vec<f64> = entries.iter().map(|e| e.bytes() as f64).collect();
+        let dir_path = tree.path(id);
+        let plain = theme::map_plain();
+        for (entry, r) in entries.into_iter().zip(squarify(&values, inner)) {
+            if self.tiles.len() >= MAP_MAX_TILES {
+                break;
+            }
+            if r.2 < 2.5 || r.3 < 2.5 {
+                continue;
+            }
+            let bytes = entry.bytes();
+            let (path, dir, is_dir, color) = match entry {
+                MapEntry::Dir(child, _) => {
+                    let node = &tree.nodes[child as usize];
+                    let has_inside = !node.children.is_empty() || !node.top_files.is_empty();
+                    if depth + 1 < MAP_MAX_DEPTH && r.2 >= 16. && r.3 >= 16. && has_inside {
+                        self.folder(child, r, depth + 1);
+                        continue;
+                    }
+                    let color = node
+                        .top_files
+                        .first()
+                        .map_or(plain, |(name, _)| (self.color_of)(name));
+                    (tree.path(child), child, true, color)
+                }
+                MapEntry::File(name, _) => (dir_path.join(name), id, false, (self.color_of)(name)),
+                MapEntry::Rest(_) => (dir_path.clone(), id, true, plain),
+            };
+            self.tiles.push(MapTile {
+                rect: r,
+                path,
+                dir,
+                bytes,
+                is_dir,
+                color,
+            });
+        }
+    }
+}
+
 impl UsageDialog {
     pub(crate) fn new(
         dir: PathBuf,
@@ -341,6 +474,7 @@ impl UsageDialog {
             picks: Vec::new(),
             cancel: Arc::new(AtomicBool::new(false)),
             tree_scroll: UniformListScrollHandle::new(),
+            list_h: LIST_H,
             files_scroll: UniformListScrollHandle::new(),
             leaving: false,
             focus,
@@ -475,143 +609,15 @@ impl UsageDialog {
             let ext = ext_of(name);
             ext_ix
                 .get(ext.as_str())
-                .map_or_else(|| gpui::hsla(0., 0., 0.45, 1.), |&ix| tint(ix))
+                .map_or_else(theme::map_plain, |&ix| tint(ix))
         };
-        enum Entry<'a> {
-            Dir(u32, u64),
-            File(&'a str, u64),
-            Rest(u64),
-        }
-        impl Entry<'_> {
-            const fn bytes(&self) -> u64 {
-                match *self {
-                    Self::Dir(_, b) | Self::File(_, b) | Self::Rest(b) => b,
-                }
-            }
-        }
-        #[expect(clippy::too_many_arguments, reason = "Recursive treemap layout")]
-        fn layout_dir(
-            tree: &Tree,
-            id: u32,
-            rect: Rect,
-            depth: usize,
-            color_of: &dyn Fn(&str) -> Hsla,
-            frames: &mut Vec<MapFrame>,
-            tiles: &mut Vec<MapTile>,
-        ) {
-            if tiles.len() >= MAP_MAX_TILES {
-                return;
-            }
-            let node = &tree.nodes[id as usize];
-            let (x, y, w, h) = rect;
-            let mut inner = (x + 1., y + 1., w - 2., h - 2.);
-            if depth > 0 {
-                let show_label = w >= 48. && h >= 26.;
-                let name = if id == 0 {
-                    tree.root.display().to_string()
-                } else {
-                    node.name.to_string()
-                };
-                frames.push(MapFrame {
-                    rect,
-                    dir: id,
-                    label: format!("{name} ({})", size(node.bytes)),
-                    show_label,
-                });
-                if show_label {
-                    inner = (x + 1., y + 13., w - 2., h - 14.);
-                }
-            }
-            if inner.2 < 2. || inner.3 < 2. {
-                return;
-            }
-            let mut entries: Vec<Entry<'_>> =
-                Vec::with_capacity(node.children.len().min(60) + node.top_files.len() + 1);
-            for &c in node.children.iter().take(60) {
-                let b = tree.nodes[c as usize].bytes;
-                if b > 0 {
-                    entries.push(Entry::Dir(c, b));
-                }
-            }
-            let mut listed_own = 0u64;
-            for (name, bytes) in &node.top_files {
-                if *bytes > 0 {
-                    listed_own += *bytes;
-                    entries.push(Entry::File(name, *bytes));
-                }
-            }
-            let rest = node.own_bytes.saturating_sub(listed_own);
-            if rest > 0 {
-                entries.push(Entry::Rest(rest));
-            }
-            if entries.is_empty() {
-                return;
-            }
-            entries.sort_by_key(|e| std::cmp::Reverse(e.bytes()));
-            #[expect(clippy::cast_precision_loss, reason = "Treemap areas")]
-            let values: Vec<f64> = entries.iter().map(|e| e.bytes() as f64).collect();
-            let rects = squarify(&values, inner);
-            let dir_path = tree.path(id);
-            for (entry, r) in entries.into_iter().zip(rects) {
-                if tiles.len() >= MAP_MAX_TILES {
-                    break;
-                }
-                if r.2 < 2.5 || r.3 < 2.5 {
-                    continue;
-                }
-                match entry {
-                    Entry::Dir(cid, bytes) => {
-                        let cnode = &tree.nodes[cid as usize];
-                        let has_inside = !cnode.children.is_empty() || !cnode.top_files.is_empty();
-                        if depth + 1 < MAP_MAX_DEPTH && r.2 >= 16. && r.3 >= 16. && has_inside {
-                            layout_dir(tree, cid, r, depth + 1, color_of, frames, tiles);
-                        } else {
-                            let color = cnode
-                                .top_files
-                                .first()
-                                .map_or_else(|| gpui::hsla(0., 0., 0.42, 1.), |(n, _)| color_of(n));
-                            tiles.push(MapTile {
-                                rect: r,
-                                path: tree.path(cid),
-                                dir: cid,
-                                bytes,
-                                is_dir: true,
-                                color,
-                            });
-                        }
-                    }
-                    Entry::File(name, bytes) => {
-                        tiles.push(MapTile {
-                            rect: r,
-                            path: dir_path.join(name),
-                            dir: id,
-                            bytes,
-                            is_dir: false,
-                            color: color_of(name),
-                        });
-                    }
-                    Entry::Rest(bytes) => {
-                        tiles.push(MapTile {
-                            rect: r,
-                            path: dir_path.clone(),
-                            dir: id,
-                            bytes,
-                            is_dir: true,
-                            color: gpui::hsla(0., 0., 0.42, 1.),
-                        });
-                    }
-                }
-            }
-        }
-        layout_dir(
+        MapLayout {
             tree,
-            self.shown,
-            (0., 0., MAP_W - 2., MAP_H - 2.),
-            0,
-            &color_of,
-            &mut self.map_frames,
-            &mut self.map_tiles,
-        );
+            color_of: &color_of,
+            frames: &mut self.map_frames,
+            tiles: &mut self.map_tiles,
+        }
+        .folder(self.shown, (0., 0., MAP_W - 2., MAP_H - 2.), 0);
     }
 
     fn toggle_open(&mut self, id: u32, cx: &mut Context<Self>) {
@@ -688,9 +694,9 @@ impl UsageDialog {
         });
         let target_line = file_ix
             .and_then(|fi| {
-                self.lines.iter().position(|l| {
-                    matches!(*l, Line::File { dir: d, ix, .. } if d == dir && ix == fi)
-                })
+                self.lines.iter().position(
+                    |l| matches!(*l, Line::File { dir: d, ix, .. } if d == dir && ix == fi),
+                )
             })
             .or_else(|| {
                 self.lines
@@ -1194,7 +1200,7 @@ impl UsageDialog {
             .child(
                 div()
                     .id("usage-exts")
-                    .h(px(LIST_H))
+                    .h(px(self.list_h))
                     .overflow_y_scroll()
                     .children(rows),
             )
@@ -1216,7 +1222,7 @@ impl UsageDialog {
             .border_1()
             .border_color(theme::line())
             .overflow_hidden()
-            .bg(gpui::hsla(0., 0., 0.14, 1.));
+            .bg(theme::map_ground());
         let Some(tree) = &self.tree else {
             return map.into_any_element();
         };
@@ -1233,8 +1239,8 @@ impl UsageDialog {
                 .w(px(w.max(0.)))
                 .h(px(h.max(0.)))
                 .border_1()
-                .border_color(gpui::hsla(0., 0., 0.08, 1.))
-                .bg(gpui::hsla(0., 0., 0.18, 1.))
+                .border_color(theme::map_frame_line())
+                .bg(theme::map_frame())
                 .overflow_hidden()
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
@@ -1258,8 +1264,8 @@ impl UsageDialog {
                         .px(px(3.))
                         .flex()
                         .items_center()
-                        .text_size(px(10.))
-                        .text_color(gpui::hsla(0., 0., 0.88, 1.))
+                        .text_size(theme::map_text())
+                        .text_color(theme::map_ink())
                         .whitespace_nowrap()
                         .overflow_hidden()
                         .text_ellipsis()
@@ -1292,7 +1298,7 @@ impl UsageDialog {
                 .border_color(if hovered || picked {
                     gpui::white()
                 } else {
-                    gpui::hsla(tile.color.h, tile.color.s, (tile.color.l - 0.2).max(0.08), 1.)
+                    theme::map_edge(tile.color)
                 })
                 .cursor_pointer()
                 .on_hover(cx.listener(move |this, &inside, _, cx| {
@@ -1370,15 +1376,11 @@ impl UsageDialog {
                             .text_ellipsis()
                             .child(tile.path.display().to_string()),
                     )
-                    .child(
-                        div()
-                            .text_color(theme::text_muted())
-                            .child(format!(
-                                "{}: {}  ({pct:.1} %)",
-                                t!("usage.col_size"),
-                                size(tile.bytes)
-                            )),
-                    ),
+                    .child(div().text_color(theme::text_muted()).child(format!(
+                        "{}: {}  ({pct:.1} %)",
+                        t!("usage.col_size"),
+                        size(tile.bytes)
+                    ))),
             );
         }
         map.into_any_element()
@@ -1556,8 +1558,11 @@ impl Render for UsageDialog {
         clippy::too_many_lines,
         reason = "Drives and status, the tree and the extensions, the map, the actions"
     )]
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::components::{Button, ButtonVariant, Dialog, DialogButtons, DialogWidth};
+        // The lists give up height first, so the title and the buttons stay in a low window.
+        self.list_h =
+            (f32::from(window.viewport_size().height) - AROUND_LISTS).clamp(LIST_MIN_H, LIST_H);
         let main = match self.tab {
             Tab::Tree => {
                 let list = uniform_list(
@@ -1567,7 +1572,7 @@ impl Render for UsageDialog {
                 )
                 .track_scroll(&self.tree_scroll)
                 .w_full()
-                .h(px(LIST_H));
+                .h(px(self.list_h));
                 div()
                     .flex()
                     .flex_col()
@@ -1593,7 +1598,7 @@ impl Render for UsageDialog {
                 )
                 .track_scroll(&self.files_scroll)
                 .w_full()
-                .h(px(LIST_H));
+                .h(px(self.list_h));
                 let files_header = div()
                     .flex()
                     .items_center()
@@ -1648,9 +1653,8 @@ impl Render for UsageDialog {
             .and_then(|ix| self.map_tiles.get(ix))
             .map(|t| format!("{}  ({})", t.path.display(), size(t.bytes)))
             .or_else(|| {
-                (count > 0).then(|| {
-                    t!("usage.picked", count = count, size = size(picked)).into_owned()
-                })
+                (count > 0)
+                    .then(|| t!("usage.picked", count = count, size = size(picked)).into_owned())
             })
             .unwrap_or_default();
         let footer = div()
@@ -1715,12 +1719,11 @@ impl Render for UsageDialog {
                             .items_center()
                             .gap(theme::s_8())
                             .when_some(parent_id, |row, pid| {
-                                row.child(
-                                    Button::new("usage-map-up", "↑")
-                                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                            this.show(pid, cx);
-                                        })),
-                                )
+                                row.child(Button::new("usage-map-up", "↑").on_click(cx.listener(
+                                    move |this, _: &ClickEvent, _, cx| {
+                                        this.show(pid, cx);
+                                    },
+                                )))
                             })
                             .child(
                                 div()

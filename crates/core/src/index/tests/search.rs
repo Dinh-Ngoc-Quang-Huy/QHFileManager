@@ -29,6 +29,7 @@ fn a_term_with_capitals_finds_a_lowercase_name() {
 }
 
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn ranks_highlights_hidden_and_folder_queries() {
     let index = sample();
     let hits = find(&index, "report", 10, false);
@@ -81,6 +82,7 @@ fn ranks_highlights_hidden_and_folder_queries() {
 /// the characters spelled are highlighted, and exact and similar searches split the matches
 /// as they split names. The same from the saved file, item by item, and for changes since.
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn chinese_names_are_found_by_pinyin() {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\", vec![dir("docs")]);
@@ -160,7 +162,6 @@ fn chinese_names_are_found_by_pinyin() {
         assert!(with("bg", NameMatch::Similar).is_empty());
     }
     // Added since the build.
-    let mut overlay = Overlay::default();
     let seen = Seen {
         is_dir: false,
         hidden: false,
@@ -169,9 +170,9 @@ fn chinese_names_are_found_by_pinyin() {
         size: 1,
         modified: 0,
     };
-    overlay.record(PathBuf::from(r"C:\docs\新建报告.txt"), Some(seen));
-    let query = q("xjbg");
-    let hits = overlay.apply(index.find(&query, 10, false, 2), &query, 10, false);
+    let changes: Changes = vec![(PathBuf::from(r"C:\docs\新建报告.txt"), Some(seen))];
+    let (index, delta) = with_changes(index, &changes);
+    let hits = find_with(&index, &delta, "xjbg", 10, false);
     assert_eq!(paths(&hits), [r"C:\docs\新建报告.txt"]);
     assert_eq!(hits[0].highlights, vec![0..12]);
 }
@@ -254,6 +255,7 @@ fn expected(truth: &[Truth], text: &str, show_hidden: bool) -> Vec<(u32, String,
 /// Searches find exactly what the names say, whether the index was just built, read back or
 /// mapped from its file, and every path, size and flag comes back as stored.
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn queries_find_the_same_on_a_generated_index() {
     let (built, truth) = generated();
     assert_eq!(built.len(), truth.len());
@@ -321,6 +323,7 @@ fn queries_find_the_same_on_a_generated_index() {
 /// The first pass over the distinct names finds exactly what matching item by item does,
 /// for every kind of query, after live changes, and saved and loaded again.
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn the_first_pass_over_names_finds_the_same() {
     let (index, _) = generated();
     let queries = [
@@ -356,7 +359,6 @@ fn the_first_pass_over_names_finds_the_same() {
     check(&index);
 
     // Live changes folded in: added, renamed in case, removed.
-    let mut overlay = Overlay::default();
     let seen = |size| Seen {
         is_dir: false,
         hidden: false,
@@ -365,11 +367,19 @@ fn the_first_pass_over_names_finds_the_same() {
         size,
         modified: 0,
     };
-    overlay.record(PathBuf::from(r"C:\proj1\new-report.md"), Some(seen(5)));
-    overlay.record(PathBuf::from(r"C:\proj2\Index.js"), Some(seen(6)));
-    overlay.record(PathBuf::from(r"C:\proj4\report-4-7.txt"), None);
+    let changes: Changes = vec![
+        (PathBuf::from(r"C:\proj1\new-report.md"), Some(seen(5))),
+        (PathBuf::from(r"C:\proj2\Index.js"), Some(seen(6))),
+        (PathBuf::from(r"C:\proj4\report-4-7.txt"), None),
+    ];
+    let (index, delta) = with_changes(index, &changes);
     let merged = index
-        .merged(&overlay, &BuildRules::default(), &AtomicBool::new(false))
+        .merged(
+            Some(&delta),
+            None,
+            &BuildRules::default(),
+            &AtomicBool::new(false),
+        )
         .unwrap()
         .index;
     check(&merged);
@@ -403,6 +413,7 @@ fn the_first_pass_over_names_finds_the_same() {
 /// A query of short terms that most names have skips the first pass and finds what it finds;
 /// a rare letter, a longer term or a filter-only query keep their way.
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn broad_short_queries_match_item_by_item() {
     let (index, _) = generated();
     let pays = |text: &str| {
@@ -455,10 +466,63 @@ fn broad_short_queries_match_item_by_item() {
     }
 }
 
+/// #1648: a name with a char outside ASCII (a full-width mark, an emoji) that ends with the text
+/// typed has it as typed: `.png` is an exact match, not a similar one.
+#[test]
+fn text_at_the_end_of_a_non_ascii_name_matches_exactly() {
+    let mut matcher = Matcher::default();
+    let mut buf = Vec::new();
+    let pattern = name_pattern(".png", NameMatch::Exact);
+    for name in ["72_娜维娅！_x.png", "4_🌷_x.png", "x_😀.png", "plain.png"] {
+        let found = pattern.score(Utf32Str::new(name, &mut buf), &mut matcher);
+        assert!(found.is_some(), "{name}");
+    }
+}
+
+/// #1648 in the index: the same names, found as typed.
+#[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn non_ascii_names_ending_with_the_text_are_exact_matches() {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\",
+        vec![
+            file("72_娜维娅！_x.png"),
+            file("4_🌷_x.png"),
+            file("plain.png"),
+            file("other.txt"),
+        ],
+    );
+    let index = Index::build(
+        fs.as_ref(),
+        &[PathBuf::from(r"C:\")],
+        2,
+        &AtomicBool::new(false),
+        &BuildProgress::default(),
+        &|| {},
+        false,
+    );
+    let mut found = paths(&index.find(
+        &Query {
+            names: NameMatch::Exact,
+            ..q(".png")
+        },
+        50,
+        false,
+        2,
+    ));
+    found.sort();
+    assert_eq!(
+        found,
+        [r"C:\4_🌷_x.png", r"C:\72_娜维娅！_x.png", r"C:\plain.png"]
+    );
+}
+
 /// #396: an exact search lists the names that have the text as typed, a similar one the
 /// other fuzzy matches only; together they are what a fuzzy search finds. A folder part
 /// counts too: a name as typed in a folder that only matches fuzzily is a similar match.
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn exact_and_similar_searches_split_the_fuzzy_matches() {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\", vec![dir("tools"), dir("misc")]);
@@ -517,7 +581,6 @@ fn exact_and_similar_searches_split_the_fuzzy_matches() {
     assert_eq!(with("ext:exe", NameMatch::Exact).len(), 2);
 
     // Files added since the build split the same way.
-    let mut overlay = Overlay::default();
     let seen = Some(Seen {
         is_dir: false,
         hidden: false,
@@ -526,14 +589,26 @@ fn exact_and_similar_searches_split_the_fuzzy_matches() {
         size: 1,
         modified: 0,
     });
-    overlay.record(PathBuf::from(r"C:\new\validrive-old.exe"), seen);
-    overlay.record(PathBuf::from(r"C:\new\vxalidrive.zip"), seen);
+    let changes: Changes = vec![
+        (PathBuf::from(r"C:\new\validrive-old.exe"), seen),
+        (PathBuf::from(r"C:\new\vxalidrive.zip"), seen),
+    ];
+    let (_, delta) = with_changes(index, &changes);
     let added = |names: NameMatch| {
         let query = Query {
             names,
             ..q("validrive")
         };
-        paths(&overlay.apply(Vec::new(), &query, 10, false))
+        let found = delta.search(&Search {
+            query: &query,
+            limit: 10,
+            show_hidden: false,
+            threads: 2,
+            within: None,
+            collect_matched: false,
+            cancel: None,
+        });
+        paths(&found.hits)
     };
     assert_eq!(added(NameMatch::Exact), [r"C:\new\validrive-old.exe"]);
     assert_eq!(added(NameMatch::Similar), [r"C:\new\vxalidrive.zip"]);
@@ -542,6 +617,7 @@ fn exact_and_similar_searches_split_the_fuzzy_matches() {
 /// Exact names are left out while scanning, not afterwards: many exact matches scoring
 /// better than the similar one don't take all the places kept.
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn similar_matches_leave_exact_names_out_while_scanning() {
     let fs = FakeFs::new();
     let mut files: Vec<Entry> = (0..30).map(|i| file(&format!("report{i}.txt"))).collect();
@@ -567,6 +643,7 @@ fn similar_matches_leave_exact_names_out_while_scanning() {
 }
 
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn filters_by_extension_size_date_and_kind() {
     let fs = FakeFs::new();
     let day = |d: u64| Some(UNIX_EPOCH + Duration::from_secs(1_790_000_000 + d * 86_400));
@@ -671,6 +748,7 @@ fn char_mask_never_rejects_a_real_match() {
 
 /// Searching only within the previous matches gives the same results as a full search.
 #[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn narrowing_gives_the_same_results() {
     let index = sample();
     let search = |text: &str, within: Option<&[u32]>| {

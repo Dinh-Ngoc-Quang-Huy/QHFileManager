@@ -8,7 +8,7 @@ Dựa trên <a href="https://github.com/Koimsurai/Arke">Arke</a> của Koimsurai
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-c2410c" alt="Windows 10 và 11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-c2410c" alt="AGPL-3.0"></a>
-  <img src="https://img.shields.io/badge/d%E1%BB%B1a%20tr%C3%AAn-Arke%200.12.2-c2410c" alt="Dựa trên Arke 0.12.2">
+  <img src="https://img.shields.io/badge/d%E1%BB%B1a%20tr%C3%AAn-Arke%200.14.1-c2410c" alt="Dựa trên Arke 0.14.1">
 </p>
 
 <p align="center"><b>Tiếng Việt</b> · <a href="#english">English</a></p>
@@ -46,7 +46,7 @@ không telemetry...) vẫn còn nguyên. Xem mô tả đầy đủ trong [README
 | **Dọn file rác** | Chuột phải lên thư mục → **Dọn file rác…**: liệt kê các file `.bak`, `.log`, `.tmp`... trong thư mục và thư mục con để xoá một lần. |
 | **Thêm đuôi vào danh sách rác** | Chuột phải lên một file → **Thêm ".bak" vào file rác** (bấm lại để bỏ ra). |
 | **Quản lý danh sách rác** | Trong **Settings › File operations**, mỗi đuôi là một nút `× .bak` bấm để bỏ; gõ đuôi mới rồi Enter để thêm. |
-| **Tiếng Việt** | Toàn bộ giao diện có tiếng Việt (Settings › General › Language), cùng 10 ngôn ngữ của Arke. |
+| **Tiếng Việt** | Toàn bộ giao diện có tiếng Việt (Settings › General › Language), cùng 14 ngôn ngữ khác của Arke. |
 | **Tự cập nhật** | App tự kiểm tra bản mới trên [Releases](https://github.com/Dinh-Ngoc-Quang-Huy/QHFileManager/releases), tải ngầm, và cài đè khi bạn đóng app. Mỗi bản được ký số riêng, app chỉ cài bản có chữ ký đúng. |
 
 Lần mở đầu tiên, QHFileManager bật sẵn tất cả các tuỳ chọn trên. Bạn chỉnh lại được trong
@@ -89,7 +89,7 @@ File chạy nằm ở `target\release\QHFileManager.exe`. Bản build tay không
 ### Phát hành bản mới (cho người giữ repo)
 
 ```powershell
-.\tools\phat-hanh.ps1 -Version 1.0.1 -Notes "Sửa lỗi ..."
+.\tools\phat-hanh.ps1 -Version 1.0.2 -Notes "Sửa lỗi ..."
 ```
 
 Script build bản release (có địa chỉ repo để tự cập nhật), tạo file cài, ký từng file bằng khoá
@@ -100,7 +100,7 @@ lên Releases bằng `gh` (cần `gh auth login`). Thêm `-NoUpload` để chỉ
 Tạo file cài (cần [Inno Setup 6](https://jrsoftware.org/isdl.php)):
 
 ```powershell
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=0.12.2 /DSourceExe=..\target\release\QHFileManager.exe /Odist installer\qhfilemanager.iss
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=1.0.2 /DSourceExe=..\target\release\QHFileManager.exe /Odist installer\qhfilemanager.iss
 ```
 
 ## Cập nhật theo Arke

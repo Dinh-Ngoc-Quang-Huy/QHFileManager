@@ -196,10 +196,214 @@ fn network_drive_dialog_connects_in_the_background(cx: &mut TestAppContext) {
         Some(("bob".to_owned(), "secret".to_owned()))
     );
     assert!(!last.remember);
+    assert!(
+        shell.network_locations.lock().is_empty(),
+        "a letter is no location"
+    );
     let shown = format!("{last:?}");
     assert!(
         shown.contains("bob") && !shown.contains("secret"),
         "{shown}"
+    );
+}
+
+/// The drive letter is chosen in a dropdown: the last free letter first, none at the top of its
+/// list, by the arrow keys, a typed letter or a click. The list is in a window of its own that a
+/// small main window doesn't cut off, and Esc or a press beside it closes it alone.
+#[gpui::test]
+fn the_drive_letter_is_chosen_in_a_dropdown(cx: &mut TestAppContext) {
+    use crate::net_dialog::NetDialogKind;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.simulate_resize(gpui::size(gpui::px(640.), gpui::px(480.)));
+    super::screen::connect(cx);
+    cx.update(|window, cx| {
+        ws.update(cx, |ws, cx| {
+            let letters = ('D'..='Z').collect();
+            ws.open_net_dialog(NetDialogKind::Map { letters }, None, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // What is read of the dropdown: its value and whether its list is open.
+    let shown = |cx: &mut VisualTestContext| {
+        let screen = Screen::read(cx);
+        let combo = in_dialog(&screen, &t!("net.letter")).expect("the dropdown is in the dialog");
+        assert_eq!(combo.role(), "ComboBox");
+        (combo.value().to_owned(), combo.expanded() == Some(true))
+    };
+    // The windows of open lists. One that closed takes its window with it once that draws again.
+    let lists = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            for popup in crate::popup::open_popups(cx) {
+                let _ = popup.update(cx, |_, window, _| window.refresh());
+            }
+        });
+        cx.run_until_parked();
+        cx.update(|_, cx| crate::popup::open_popups(cx))
+    };
+    let none = t!("net.no_letter").into_owned();
+    assert_eq!(shown(cx), ("Z:".to_owned(), false));
+
+    super::screen::expand(cx, &t!("net.letter"));
+    assert_eq!(shown(cx), ("Z:".to_owned(), true));
+    let open = lists(cx);
+    assert_eq!(open.len(), 1, "the list is a window of its own");
+    let mut list = VisualTestContext::from_window(open[0].into(), &cx.cx);
+    let panel = list
+        .debug_bounds("net-letter-list")
+        .expect("the list is drawn");
+    assert!(
+        panel.size.height <= crate::components::dropdown::max_h(),
+        "24 rows scroll: {panel:?}"
+    );
+    let row = list
+        .debug_bounds("net-letter-option-23")
+        .expect("it opens at the chosen letter");
+    assert!(
+        row.size.width >= panel.size.width - crate::theme::menu_inset() * 4.,
+        "a row fills the list: {row:?} in {panel:?}"
+    );
+
+    // The keys move in the open list, and what they are on is read; Enter chooses it.
+    cx.simulate_keystrokes("up");
+    assert_eq!(shown(cx), ("Y:".to_owned(), true));
+    cx.simulate_keystrokes("m");
+    assert_eq!(shown(cx), ("M:".to_owned(), true));
+    cx.simulate_keystrokes("enter");
+    super::dialog_keys::release(cx, "enter");
+    assert_eq!(shown(cx), ("M:".to_owned(), false));
+    assert!(lists(cx).is_empty(), "the list is gone");
+
+    // Closed, the keys choose at once.
+    cx.simulate_keystrokes("home");
+    assert_eq!(shown(cx), (none, false));
+    cx.simulate_keystrokes("x");
+    assert_eq!(shown(cx), ("X:".to_owned(), false));
+
+    // Esc, then a press beside it, close the list and leave the dialog and the letter.
+    cx.simulate_keystrokes("alt-down up escape");
+    assert_eq!(shown(cx), ("X:".to_owned(), false));
+    cx.simulate_keystrokes("f4");
+    assert!(shown(cx).1);
+    cx.simulate_click(
+        gpui::point(gpui::px(4.), gpui::px(470.)),
+        gpui::Modifiers::none(),
+    );
+    assert_eq!(shown(cx), ("X:".to_owned(), false));
+
+    // A click on an option chooses it.
+    cx.simulate_keystrokes("f4");
+    cx.run_until_parked();
+    let mut list = VisualTestContext::from_window(lists(cx)[0].into(), &cx.cx);
+    let row = list
+        .debug_bounds("net-letter-option-20")
+        .expect("W: is in view")
+        .center();
+    list.simulate_click(row, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(shown(cx), ("W:".to_owned(), false));
+
+    // It is the letter asked for.
+    type_in(cx, &t!("net.folder"), r"\\nas\media");
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while ws.update(cx, |ws, _| ws.net_dialog_for_test()).is_some() {
+        cx.run_until_parked();
+        assert!(Instant::now() < deadline, "dialog did not close");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(shell.net_connects.lock().last().unwrap().drive, Some('W'));
+}
+
+/// #1291: a share added without a drive letter is kept as a network location, which the sidebar
+/// lists under Network under its own name; a mapped letter makes none.
+#[gpui::test]
+fn a_share_without_a_letter_becomes_a_network_location(cx: &mut TestAppContext) {
+    use crate::net_dialog::NetDialogKind;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
+    super::screen::connect(cx);
+    cx.update(|window, cx| {
+        ws.update(cx, |ws, cx| {
+            // Every letter is taken: there is none to map.
+            ws.open_net_dialog(
+                NetDialogKind::Map {
+                    letters: Vec::new(),
+                },
+                None,
+                window,
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    type_in(cx, &t!("net.folder"), r"\\nas\media");
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while ws.update(cx, |ws, _| ws.net_dialog_for_test()).is_some() {
+        cx.run_until_parked();
+        assert!(
+            Instant::now() < deadline,
+            "dialog did not close: {:?}",
+            alerts(cx)
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(shell.net_connects.lock().last().unwrap().drive, None);
+    assert_eq!(
+        *shell.network_locations.lock(),
+        [PathBuf::from(r"\\nas\media")]
+    );
+}
+
+/// #1650: when Windows won't keep the remembered credentials the connection is still made: the
+/// dialog closes as on any success, and the error line of the folder says what failed.
+#[gpui::test]
+fn a_login_windows_would_not_remember_still_connects(cx: &mut TestAppContext) {
+    use crate::net_dialog::NetDialogKind;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
+    super::screen::connect(cx);
+    cx.update(|window, cx| {
+        ws.update(cx, |ws, cx| {
+            let kind = NetDialogKind::Map { letters: vec!['Z'] };
+            ws.open_net_dialog(kind, None, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    type_in(cx, &t!("net.folder"), r"\\nas\media");
+    type_in(cx, &t!("net.user_optional"), "bob");
+    type_in(cx, &t!("net.password"), "unsaved");
+    press(cx, &t!("net.remember"));
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while ws.update(cx, |ws, _| ws.net_dialog_for_test()).is_some() {
+        cx.run_until_parked();
+        assert!(
+            Instant::now() < deadline,
+            "dialog did not close: {:?}",
+            alerts(cx)
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(shell.net_connects.lock().last().is_some_and(|r| r.remember));
+    assert_eq!(
+        view.read_with(cx, |v, _| v.error.clone()),
+        Some(t!("net.not_remembered", code = 5).into_owned())
     );
 }
 
@@ -209,7 +413,13 @@ fn network_drive_dialog_connects_in_the_background(cx: &mut TestAppContext) {
 fn same_folder_tells_remote_and_local_paths_apart() {
     use crate::explorer::same_folder;
     let same = |a: &str, b: &str| same_folder(Path::new(a), Path::new(b));
-    assert!(same(r"C:\Docs", r"c:\docs\"));
+    if cfg!(windows) {
+        assert!(same(r"C:\Docs", r"c:\docs\"));
+    } else {
+        // Elsewhere local names keep their case.
+        assert!(same("/home/Docs", "/home/Docs/"));
+        assert!(!same("/home/Docs", "/home/docs"));
+    }
     assert!(same("sftp://u@nas/docs", "sftp://u@nas/docs/"));
     assert!(!same("sftp://u@nas/Docs", "sftp://u@nas/docs"));
     assert!(!same(r"C:\docs", "sftp://u@nas/docs"));
@@ -237,13 +447,17 @@ fn remote_shell_passes_local_calls_through_and_keeps_servers_out() {
     let _ = shell.cloud_scan(Path::new(r"C:\docs"), &[]);
     let _ = shell.cloud_scan(Path::new("sftp://u@h/docs"), &[]);
     assert_eq!(inner.cloud_scans.lock().len(), 1);
-    assert_eq!(shell.drive_key(local), "C:");
+    assert_eq!(shell.drive_key(local), inner.drive_key(local));
+    if cfg!(windows) {
+        assert_eq!(shell.drive_key(local), "C:");
+    }
     assert_eq!(shell.drive_key(server), "sftp://u@h");
 }
 
 /// `\\server` lists its disk shares (no `$` shares while hidden items are off); Up from a share
 /// goes back to the server with the share selected.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "UNC paths")]
 fn server_lists_its_shares_and_up_returns_to_it(cx: &mut TestAppContext) {
     use arke_core::net::{STYPE_DISKTREE, Share};
     let fs = FakeFs::new();
@@ -290,6 +504,7 @@ fn server_lists_its_shares_and_up_returns_to_it(cx: &mut TestAppContext) {
 /// #676: a bare server typed in the address bar, a name or an IP address with no share, lists its
 /// shares here; File Explorer is not asked.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "UNC paths")]
 fn a_server_typed_in_the_address_bar_lists_its_shares(cx: &mut TestAppContext) {
     use arke_core::net::{STYPE_DISKTREE, Share};
     let fs = FakeFs::new();
@@ -315,6 +530,7 @@ fn a_server_typed_in_the_address_bar_lists_its_shares(cx: &mut TestAppContext) {
 /// A server's shares are only listed: nothing deletes, renames or moves a share root, or creates
 /// items straight in a server. Copying a share elsewhere and working inside a share still run.
 #[test]
+#[cfg_attr(not(windows), ignore = "UNC paths")]
 fn share_roots_are_never_changed() {
     use crate::explorer::changes_share_list;
     let p = PathBuf::from;

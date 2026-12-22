@@ -59,6 +59,233 @@ fn accent_hex_field_applies_complete_codes(cx: &mut TestAppContext) {
     assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#C2410C");
 }
 
+/// #772: in a narrow window the categories are icons; resting the pointer on them opens their
+/// names over the page, as the collapsed sidebar opens over the content, and moving away closes
+/// them. A pass over them opens nothing, and a wide window has its names in the list.
+#[gpui::test]
+fn the_settings_icons_open_their_names_while_the_pointer_rests(cx: &mut TestAppContext) {
+    use std::time::Duration;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(700.)));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    let none = gpui::Modifiers::none();
+    let nav = cx
+        .debug_bounds("settings-nav")
+        .expect("the categories are drawn");
+    let page = gpui::point(nav.right() + gpui::px(300.), nav.center().y);
+    let open = |cx: &mut VisualTestContext| cx.debug_bounds("settings-nav-flyout").is_some();
+
+    // Passing over them opens nothing.
+    cx.simulate_mouse_move(nav.center(), None, none);
+    cx.executor().advance_clock(Duration::from_millis(100));
+    cx.simulate_mouse_move(page, None, none);
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    assert!(!open(cx), "passed over, not rested");
+
+    // Resting opens the names over the page, wider than the icons, from where they are.
+    cx.simulate_mouse_move(nav.center(), None, none);
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    let flyout = cx
+        .debug_bounds("settings-nav-flyout")
+        .expect("rested: the names open");
+    assert!(flyout.size.width > nav.size.width);
+    assert_eq!(flyout.left(), nav.left());
+
+    // Moving away closes them after a moment.
+    cx.simulate_mouse_move(page, None, none);
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    assert!(!open(cx), "the pointer left");
+
+    // A wide window has the names in the list: nothing opens.
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(700.)));
+    cx.run_until_parked();
+    let nav = cx
+        .debug_bounds("settings-nav")
+        .expect("the categories are drawn");
+    cx.simulate_mouse_move(nav.center(), None, none);
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    assert!(!open(cx), "the names are in the list");
+}
+
+/// The controls of the Settings page shown that leave their title less than a third of the row or
+/// stick out of their card, and how many titles were measured. Each is found by what a screen
+/// reader calls it, which is its row's title.
+fn squeezed_rows(cx: &mut VisualTestContext) -> (usize, Vec<String>) {
+    use crate::theme;
+    let screen = super::screen::Screen::read(cx);
+    let width = cx.update(|window, _| window.viewport_size().width);
+    // The page's padding right of the cards, then a row's right of its control.
+    let end = width - theme::paper_gap() - theme::s_32() - theme::s_16() + gpui::px(0.5);
+    let nav = cx
+        .debug_bounds("settings-nav")
+        .expect("the categories are drawn");
+    let heading = cx
+        .debug_bounds("settings-page-title")
+        .expect("the page has a title");
+    let (mut measured, mut wrong) = (0, Vec::new());
+    for role in ["ComboBox", "Switch", "Slider", "Button"] {
+        for node in screen.with_role(role) {
+            let name = node.label();
+            // The element's id is its debug selector too.
+            let Some(id) = node.element().rsplit('"').nth(1) else {
+                continue;
+            };
+            let Some(control) = cx.debug_bounds(id.to_owned().leak()) else {
+                continue;
+            };
+            // The sidebar, the categories and the window's own buttons.
+            if control.left() < nav.right() || control.top() < heading.bottom() {
+                continue;
+            }
+            let title = cx.debug_bounds(format!("row-text {name}").leak());
+            if let Some(title) = title {
+                measured += 1;
+                let row = control.right() - title.left();
+                if title.size.width < row / 3. - gpui::px(1.) {
+                    wrong.push(format!(
+                        "{name}: the title has {title:?} beside {control:?}"
+                    ));
+                }
+            }
+            // An expanding card's header is the whole row, its title in it.
+            let header = title.is_some_and(|t| control.left() < t.left());
+            if !header && control.right() > end {
+                wrong.push(format!("{id} ({name}) ends past {end:?}: {control:?}"));
+            }
+        }
+    }
+    (measured, wrong)
+}
+
+/// #1825: at the window's narrowest with the sidebar open, every row's title keeps a third of it
+/// and its control stays in the card, on every page with rows, in the languages with the longest
+/// words, and with the interface at 150%. With the default size's slider beside the default view,
+/// and that row's "↺" (it isn't at its default).
+#[gpui::test]
+fn settings_rows_keep_their_titles_in_a_narrow_window(cx: &mut TestAppContext) {
+    const PAGES: [&str; 9] = [
+        "settings.page_general",
+        "settings.appearance",
+        "settings.page_browsing",
+        "settings.page_tabs_windows",
+        "settings.page_sidebar_home",
+        "settings.page_file_ops",
+        "settings.search",
+        "settings.context_menu",
+        "settings.page_integration",
+    ];
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.default_view = crate::explorer::ViewMode::Photos, cx);
+        });
+    });
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    let mut wrong = Vec::new();
+    for (locale, scale) in [
+        ("en", 100),
+        ("de", 100),
+        ("pl", 100),
+        ("vi", 100),
+        ("th", 100),
+        ("de", 150),
+    ] {
+        rust_i18n::set_locale(locale);
+        crate::theme::set_scale(scale);
+        // As narrow as the window goes at that scale, and tall enough for a whole page.
+        cx.simulate_resize(gpui::size(
+            crate::theme::scaled_px(720.),
+            crate::theme::scaled_px(6000.),
+        ));
+        for page in PAGES {
+            settings_category(cx, &t!(page));
+            let (measured, squeezed) = squeezed_rows(cx);
+            let at = format!("{locale} at {scale}%, {page}");
+            if measured == 0 {
+                wrong.push(format!("{at}: no row was measured"));
+            }
+            wrong.extend(squeezed.into_iter().map(|w| format!("{at}: {w}")));
+        }
+    }
+    rust_i18n::set_locale("en");
+    crate::theme::set_scale(100);
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// The license line on the About page goes onto more lines in a narrow window instead of running
+/// out of it (#1825).
+#[gpui::test]
+fn the_license_line_stays_in_a_narrow_window(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.about"));
+    let mut line = |width: f32| {
+        cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(2000.)));
+        cx.run_until_parked();
+        cx.debug_bounds("about-legal").expect("the license line")
+    };
+    let wide = line(1600.);
+    let narrow = line(720.);
+    assert!(narrow.right() < gpui::px(720.), "cut off: {narrow:?}");
+    assert!(narrow.size.height > wide.size.height, "{narrow:?}");
+}
+
+/// #1825: the dropdown of "Back and forward" gives way to its title in a narrow window and has
+/// its whole width again in a wide one; a screen reader reads its choice whole either way.
+#[gpui::test]
+fn a_dropdown_narrows_with_its_row(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.page_browsing"));
+    let at = |cx: &mut VisualTestContext, width: f32| {
+        cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(5000.)));
+        let screen = super::screen::Screen::read(cx);
+        let said = screen
+            .with_role("ComboBox")
+            .find(|n| n.label() == t!("settings.nav_scope"))
+            .expect("the dropdown is read by its row's title")
+            .value()
+            .to_owned();
+        assert_eq!(said, t!("settings.nav_scope_across"), "{width} px wide");
+        ["nav-scope", "sort-by"].map(|id| {
+            cx.debug_bounds(id)
+                .unwrap_or_else(|| panic!("{id} should be drawn"))
+                .size
+        })
+    };
+    let [narrow, _] = at(cx, 720.);
+    let [wide, short] = at(cx, 1600.);
+    assert!(
+        narrow.width < wide.width,
+        "narrow {narrow:?}, wide {wide:?}"
+    );
+    assert!(
+        (narrow.height - wide.height).abs() < gpui::px(0.5),
+        "one line either way"
+    );
+    // A short choice's button keeps the least width they all have.
+    let least = crate::components::dropdown::min_w();
+    assert!(short.width >= least - gpui::px(0.5), "{short:?}");
+}
+
 /// "Show in folder" of other programs only reaches Arke through the folder handler setting, so its
 /// description says so in every language (#215).
 #[test]
@@ -257,6 +484,10 @@ fn the_wheel_over_dimmed_settings_scrolls_the_page(cx: &mut TestAppContext) {
 /// Settings › Search: a service installed by another version of Arke offers Update next to
 /// Remove, and says why; an up-to-date one shows only Remove.
 #[gpui::test]
+#[cfg_attr(
+    not(any(windows, target_os = "linux")),
+    ignore = "the background service is Windows' and Linux's"
+)]
 fn an_outdated_search_service_offers_an_update(cx: &mut TestAppContext) {
     use crate::settings::SettingsStore;
     let fs = FakeFs::new();
@@ -300,6 +531,7 @@ fn an_outdated_search_service_offers_an_update(cx: &mut TestAppContext) {
 /// Enter takes the first, and the box is empty and ready for the next. A full path works as
 /// well; what is inside a folder left out isn't offered.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_folder_to_exclude_is_found_by_name(cx: &mut TestAppContext) {
     use crate::settings::SettingsStore;
     let fs = FakeFs::new();
@@ -388,6 +620,7 @@ fn a_folder_to_exclude_is_found_by_name(cx: &mut TestAppContext) {
 /// administrator still open File Explorer, the setting's row says so with "Fix", which asks for
 /// approval again (#451, #629). Not while the setting is off, not once they reach Arke, and "Fix"
 /// can't be pressed while a prompt is up.
+#[cfg(windows)]
 #[gpui::test]
 fn admin_programs_line_offers_a_fix_while_the_setting_is_on(cx: &mut TestAppContext) {
     use crate::platform::takeover::{
@@ -455,8 +688,46 @@ fn admin_programs_line_offers_a_fix_while_the_setting_is_on(cx: &mut TestAppCont
     assert!(cx.debug_bounds("takeover-admin-fix").is_none(), "off again");
 }
 
-/// Settings › About › Show settings file shows the file in Arke, selected, and leaves
-/// File Explorer alone (someone who opens folders in Arke expects Arke there too).
+/// Opens Settings › Integration with Windows' direct launch `forced` on or off, and says whether
+/// the taskbar icon note shows with "Open folders in Arke" off, then on.
+fn icon_note_shown(cx: &mut TestAppContext, forced: bool) -> (bool, bool) {
+    use crate::platform::takeover::DirectLaunchForTest;
+    use crate::settings::SettingsStore;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(1400.)));
+    cx.update(|_, cx| cx.set_global(DirectLaunchForTest(forced)));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.page_integration"));
+    cx.run_until_parked();
+    let off = cx.debug_bounds("takeover-icon-note").is_some();
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.open_folders_in_arke = true, cx);
+        });
+    });
+    cx.run_until_parked();
+    (off, cx.debug_bounds("takeover-icon-note").is_some())
+}
+
+/// #1281: where Windows sends the taskbar's File Explorer icon straight to File Explorer, the
+/// setting says so, but only while it is on.
+#[gpui::test]
+fn taskbar_icon_note_shows_only_with_direct_launch(cx: &mut TestAppContext) {
+    assert_eq!(icon_note_shown(cx, true), (false, true));
+}
+
+/// #1281: on a PC without direct launch there is nothing to say.
+#[gpui::test]
+fn taskbar_icon_note_is_absent_without_direct_launch(cx: &mut TestAppContext) {
+    assert_eq!(icon_note_shown(cx, false), (false, false));
+}
+
+/// Settings › About › Show settings file shows the file in Arke, selected, in a tab of its own
+/// (as every other "show in Arke" does, #2045) and leaves File Explorer alone (someone who opens
+/// folders in Arke expects Arke there too).
 #[gpui::test]
 fn the_settings_file_is_shown_in_arke(cx: &mut TestAppContext) {
     let path = crate::settings::default_path().expect("APPDATA is set");
@@ -476,15 +747,28 @@ fn the_settings_file_is_shown_in_arke(cx: &mut TestAppContext) {
     let button = cx
         .debug_bounds("reveal-settings")
         .expect("the settings file card should be drawn");
+    let tabs_before = ws.update(cx, |ws, cx| tab_paths(ws, cx));
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     cx.run_until_parked();
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     let folder = dir.to_str().expect("UTF-8 path").to_owned();
     wait_until(cx, &view, "the settings folder", loaded(&folder));
     assert_eq!(view.update(cx, |v, _| selected_names(v)), ["settings.json"]);
+    let tabs = ws.update(cx, |ws, cx| tab_paths(ws, cx));
+    assert_eq!(tabs.len(), tabs_before.len() + 1, "a new tab: {tabs:?}");
+    assert_eq!(
+        tabs[..tabs_before.len()],
+        tabs_before[..],
+        "the tabs there were stay as they were"
+    );
+    assert_eq!(
+        tabs.last().and_then(Option::as_deref),
+        Some(dir.as_path()),
+        "the folder is the new, last tab"
+    );
     assert!(
-        cx.debug_bounds("reveal-settings").is_none(),
-        "Settings closes"
+        ws.update(cx, |ws, _| ws.settings_panel_for_test().is_some()),
+        "Settings stays open in its tab"
     );
     assert!(
         shell.revealed.lock().is_empty(),
@@ -516,8 +800,47 @@ fn the_report_card_copies_the_support_address(cx: &mut TestAppContext) {
     wait_shell_in(cx, "the copy", || shell.clipboard_text.lock().is_some());
     assert_eq!(
         shell.clipboard_text.lock().as_deref(),
-        Some("service@koimsurai.com")
+        Some("Dinhngocquanghuy99@gmail.com")
     );
+}
+
+/// Settings › About › Report a problem: "Copy report" of a long one puts no more on the clipboard
+/// than a GitHub issue takes, its newest log lines (#1584). The card shows all of it, as the saved
+/// file has.
+#[gpui::test]
+fn a_long_report_is_copied_as_far_as_it_fits(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (_ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\o");
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(2400.)));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.about"));
+    let report_of = |lines: u32| {
+        let line = |i| format!("[12:00] 第 {i} 行記錄，一段文字\n");
+        let log: String = (0..lines).map(line).collect();
+        format!("## x\n\n## {}\n\n```\n{log}```\n", t!("report.log"))
+    };
+    let report = report_of(2000);
+    cx.update(|_, cx| Workspace::set_report_text_for_test(report.clone(), cx));
+    expand_card(cx, &t!("report.title"));
+    let copied = |cx: &mut VisualTestContext| {
+        *shell.clipboard_text.lock() = None;
+        let copy = cx.debug_bounds("report-copy").expect("Copy report");
+        cx.simulate_click(copy.center(), gpui::Modifiers::none());
+        wait_shell_in(cx, "the copy", || shell.clipboard_text.lock().is_some());
+        shell.clipboard_text.lock().clone().unwrap()
+    };
+    assert_eq!(copied(cx), report, "one that fits is copied whole");
+
+    cx.update(|_, cx| Workspace::set_report_text_for_test(report_of(9000), cx));
+    cx.run_until_parked();
+    let text = copied(cx);
+    assert!(text.chars().count() <= 55_000, "{}", text.chars().count());
+    assert!(text.starts_with("## x\n"));
+    assert!(text.contains("```\n…\n[12:00] 第 "));
+    assert!(text.ends_with("第 8999 行記錄，一段文字\n```\n"));
 }
 
 /// Settings › About › Report a problem: the wheel over the report text scrolls the text, not the
@@ -652,8 +975,8 @@ fn uninstall_asks_before_removing(cx: &mut TestAppContext) {
         "the About page shows the remove button"
     );
     assert!(
-        cx.debug_bounds("about-source").is_some() && cx.debug_bounds("about-licenses").is_some(),
-        "the license line links to the source code and the license texts"
+        cx.debug_bounds("about-licenses").is_some(),
+        "the license line links to the license texts"
     );
     press_as(cx, "Button", &t!("uninstall.button"));
     assert_eq!(uninstall_asked(cx), Some(false));

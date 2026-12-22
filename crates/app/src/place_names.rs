@@ -73,9 +73,12 @@ pub(crate) fn drive_letter(path: &Path) -> Option<char> {
     }
 }
 
-/// What to show for `path` when it is a place with a custom name: the name, and for a drive root
-/// the letter after it, like File Explorer shows a drive.
+/// What to show for `path` when it is a place with a name of its own: the name given to it, for a
+/// drive root with the letter after it, like File Explorer shows a drive; a phone's name.
 pub(crate) fn shown_name(names: &Names, path: &Path) -> Option<String> {
+    if let Some(phone) = crate::remote_shell::phone_name(path) {
+        return Some(phone);
+    }
     if names.is_empty() {
         return None;
     }
@@ -84,6 +87,12 @@ pub(crate) fn shown_name(names: &Names, path: &Path) -> Option<String> {
         Some(letter) => format!("{custom} ({letter}:)"),
         None => custom.clone(),
     })
+}
+
+/// What a folder is called where no custom names are at hand: a phone by its name, any other as
+/// [`arke_core::path::shown_name`] has it.
+pub(crate) fn folder_name(path: &Path) -> String {
+    crate::remote_shell::phone_name(path).unwrap_or_else(|| arke_core::path::shown_name(path))
 }
 
 /// A share's default name: `\\nas\docs` -> "docs (nas)".
@@ -237,6 +246,7 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows folder names ignore case")]
     fn keys_ignore_case_and_trailing_separators() {
         // A drive root is saved as older versions read it.
         assert_eq!(key(Path::new(r"Z:\")), "z:");
@@ -249,6 +259,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows drive letters")]
     fn only_drive_roots_have_a_letter() {
         assert_eq!(drive_letter(Path::new(r"z:\")), Some('Z'));
         assert_eq!(drive_letter(Path::new(r"Z:")), Some('Z'));
@@ -267,6 +278,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows drive letters")]
     fn a_custom_name_replaces_the_default_and_empty_restores_it() {
         let mut s = Settings::default();
         let drive = PathBuf::from(r"Z:\");
@@ -287,6 +299,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows folder names ignore case")]
     fn a_favorite_name_is_kept_apart_from_place_names() {
         let mut s = Settings::default();
         let folder = PathBuf::from(r"C:\Work\Reports");
@@ -304,6 +317,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "Windows drive letters")]
     fn a_drive_keeps_its_letter_out_of_the_editable_name() {
         let place = Place {
             label: "docs (\\\\nas) (Z:)".into(),

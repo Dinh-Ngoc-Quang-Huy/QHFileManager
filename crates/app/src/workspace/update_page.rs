@@ -10,7 +10,9 @@ use gpui::{
 use rust_i18n::t;
 
 use super::Workspace;
-use super::settings_panel::{SettingsEvent, SettingsPanel, Ui, choice_with, expander_spoken, set};
+use super::settings_panel::{
+    SettingsEvent, SettingsPanel, Ui, choice_with, expander_spoken, row_control, row_text, set,
+};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::build_info::{self, Channel};
@@ -87,7 +89,53 @@ fn body(
 ) -> AnyElement {
     // Scoop or winget owns the exe: channels and checks don't apply, point at its command instead.
     if let Some(manager) = update::package_manager() {
+        // Installed from a release's package with no repository to update it from: say how to
+        // add one, or the command above finds nothing new.
+        let repository = update::repository_missing().then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap(theme::s_8())
+                .child(
+                    div()
+                        .text_size(theme::fs_12())
+                        .text_color(theme::text_muted())
+                        .child(t!("update.repository", manager = manager.name()).into_owned()),
+                )
+                .child(button(
+                    "update-repository",
+                    t!("update.repository_how"),
+                    false,
+                    |_, _, cx| open_url(update::REPOSITORY_URL, cx),
+                ))
+        });
+        // The package manager upgraded Arke while this one kept running: restart into it, as for
+        // an update downloaded in the background (`update::landed_while_resident`, #1920).
+        let landed = match state {
+            UpdateState::Ready(release, exe) => {
+                let exe = exe.clone();
+                Some(status_line(
+                    Icon::Check,
+                    theme::signal(),
+                    t!("update.ready", version = release.version).into_owned(),
+                    Some(button(
+                        "update-restart",
+                        t!("update.restart"),
+                        true,
+                        move |_, _, cx| {
+                            update::restart(&exe, cx);
+                        },
+                    )),
+                ))
+            }
+            _ => None,
+        };
         return div()
+            .flex()
+            .flex_col()
+            .gap(theme::s_12())
+            .children(landed)
             .child(status_line(
                 Icon::Info,
                 theme::text_muted(),
@@ -99,6 +147,7 @@ fn body(
                 .into_owned(),
                 None,
             ))
+            .children(repository)
             .into_any_element();
     }
     let no_source = !source;
@@ -290,7 +339,7 @@ pub(super) fn route_row(
     text: &str,
     (input, focused): (&gpui::Entity<crate::text_input::TextInput>, bool),
 ) -> AnyElement {
-    // Grows with the row, so the placeholder shows whole; never narrower than an address.
+    // Grows with the row, so the placeholder shows whole; half of a narrow one.
     let field = crate::components::field_frame(focused)
         .w_full()
         .child(input.clone());
@@ -311,27 +360,19 @@ pub(super) fn route_row(
             ))
         })
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(theme::s_2())
-                .child(div().text_size(theme::fs_14()).child(t!("update.route")))
-                .child(
+            row_text(
+                t!("update.route").into_owned().into(),
+                Some(
                     div()
                         .text_size(theme::fs_12())
                         .text_color(color)
-                        .child(desc),
+                        .child(desc)
+                        .into_any_element(),
                 ),
+            )
+            .text_size(theme::fs_14()),
         )
-        .child(
-            div()
-                .flex_1()
-                .min_w(theme::scaled_px(240.))
-                .max_w(theme::scaled_px(420.))
-                .child(field),
-        )
+        .child(row_control(field).flex_1().max_w(theme::scaled_px(420.)))
         .when(a11y, |d| d.child(crate::a11y::end_label_scope()))
         .into_any_element()
 }
@@ -443,7 +484,7 @@ pub(crate) fn open_url(url: &str, cx: &mut App) {
     }
     #[cfg(test)]
     cx.default_global::<OpenedUrls>().0.push(url.to_owned());
-    #[cfg(not(test))]
+    #[cfg(all(not(test), windows))]
     {
         let _ = cx;
         let url = url.to_string();
@@ -453,6 +494,9 @@ pub(crate) fn open_url(url: &str, cx: &mut App) {
                 .spawn();
         });
     }
+    // Elsewhere the platform's own way: on Linux the desktop portal's OpenURI, else xdg-open.
+    #[cfg(all(not(test), not(windows)))]
+    cx.open_url(url);
 }
 
 /// The URLs [`open_url`] was asked to open, in order (tests open no browser).
@@ -488,21 +532,19 @@ fn row(
             ))
         })
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(theme::s_2())
-                .child(div().text_size(theme::fs_14()).child(title.into_owned()))
-                .children(desc.map(|d| {
+            row_text(
+                title.into_owned().into(),
+                desc.map(|d| {
                     div()
                         .text_size(theme::fs_12())
                         .text_color(theme::text_subtle())
                         .child(d.into_owned())
-                })),
+                        .into_any_element()
+                }),
+            )
+            .text_size(theme::fs_14()),
         )
-        .child(div().flex_none().child(control))
+        .child(row_control(control))
         .when(a11y, |d| d.child(crate::a11y::end_label_scope()))
         .into_any_element()
 }

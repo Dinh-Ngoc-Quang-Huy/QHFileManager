@@ -60,6 +60,9 @@ pub(super) struct TabDrag {
     /// The tabs (id, pinned) as they were when a tab drag started: the drag reorders them live,
     /// and Esc puts them back. Dropped when the drag ends.
     pub(super) tabs_origin: Option<Vec<(u64, bool)>>,
+    /// The tab the last single click on a tab landed on (`Workspace::tab_clicked`): a double
+    /// click closes a tab only when both of its clicks are on it (#471).
+    pub(super) clicked: Option<u64>,
 }
 
 /// Drag state of the favorites (the tiles and the list), the sidebar's own
@@ -110,13 +113,12 @@ pub(super) struct FavoriteDrag {
 }
 
 /// A row of the sidebar's places list, as [`FavoriteDrag::rows`] knows it across a change: a pinned
-/// folder (`n`-th row of it, its folders under it when it is expanded), the Recycle Bin, the
-/// Shelf's rows and the rows after the favorites, by their place.
+/// folder (`n`-th row of it, its folders under it when it is expanded), and the rows after the
+/// favorites (the Recycle Bin and the Shelf as built, sections of their own since 0.13), by their
+/// place.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) enum PlaceRow {
     Pinned(PathBuf, usize),
-    Recycle,
-    Shelf(usize),
     After(usize),
 }
 

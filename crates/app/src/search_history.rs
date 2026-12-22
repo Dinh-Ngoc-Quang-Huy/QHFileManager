@@ -160,10 +160,10 @@ pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::roaming_file("search_history.json")
 }
 
-/// Whether `path` is worth remembering: a local or network path, not a server (SFTP, WebDAV) or
-/// a virtual location.
+/// Whether `path` is worth remembering: a local or network path, not a server (SFTP, WebDAV), a
+/// place in an archive (the computer's index has none to rank) or a virtual location.
 fn recordable(path: &Path) -> bool {
-    path.is_absolute() && !arke_core::remote::is_remote(path)
+    path.is_absolute() && !arke_core::site::off_disk(path)
 }
 
 /// The app-wide history. Explorers record into it; global search reads a snapshot.
@@ -374,9 +374,17 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(windows), ignore = "UNC paths")]
     fn servers_and_relative_paths_are_not_recorded() {
         assert!(recordable(Path::new(r"C:\Users")));
         assert!(recordable(Path::new(r"\\nas\share\x")));
         assert!(!recordable(Path::new("relative")));
+    }
+
+    #[test]
+    fn only_paths_on_the_disk_are_remembered_for_search() {
+        for elsewhere in ["sftp://u@h/x", "archive:///home/me/pack.zip!/photos"] {
+            assert!(!recordable(Path::new(elsewhere)), "{elsewhere}");
+        }
     }
 }
