@@ -580,15 +580,20 @@ impl Sidebar {
                         .object_fit(gpui::ObjectFit::Contain)
                         .into_any_element(),
                 })
+                // A favorite stands apart from the folder it is in: it says the tag it inherits.
+                // The name has room of its own before it, added to the row's gap.
+                .children(
+                    if favorite && depth == 0 {
+                        crate::labels::mark_of(path, cx)
+                    } else {
+                        crate::labels::own_mark(path, cx)
+                    }
+                    .filter(|_| renaming.is_none())
+                    .map(|mark| mark.bar(theme::s_4(), theme::s_12())),
+                )
                 .child(match renaming {
                     Some(input) => crate::place_names::rename_box(input),
                     None => tree_label(label, space).into_any_element(),
-                })
-                // A favorite stands apart from the folder it is in: it says the tag it inherits.
-                .children(if favorite && depth == 0 {
-                    crate::labels::mark_of(path, cx).map(|mark| mark.dot())
-                } else {
-                    crate::labels::own_mark(path, cx).map(|mark| mark.dot())
                 })
                 // A favorite's own row takes drops where it is drawn in the list
                 // (`Self::pin_list_row`), which knows its place there.
@@ -1688,20 +1693,20 @@ fn tree_label(label: String, space: Option<DriveSpace>) -> impl IntoElement {
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .pl(theme::s_4())
+                .pl(theme::s_8())
                 .child(label);
         }
         return div()
             .flex_1()
             .min_w_0()
-            .pl(theme::s_4())
+            .pl(theme::s_8())
             .flex()
             .child(crate::place_names::drive_name(label));
     };
     div()
         .flex_1()
         .min_w_0()
-        .pl(theme::s_4())
+        .pl(theme::s_8())
         .relative()
         .line_height(gpui::relative(theme::LH_TIGHT))
         .flex()
@@ -1719,7 +1724,7 @@ fn tree_label(label: String, space: Option<DriveSpace>) -> impl IntoElement {
             div()
                 .debug_selector(|| "drive usage bar".to_owned())
                 .absolute()
-                .left(theme::s_4())
+                .left(theme::s_8())
                 .right_0()
                 .bottom(-(theme::s_2() + usage_bar_h()))
                 .h(usage_bar_h())

@@ -558,7 +558,8 @@ impl Sidebar {
                     .child(glide.mark(here_look()))
                     .text_color(theme::text())
             })
-            // The folder's colour tag: a strip along the tab, and the active one washed in it.
+            // The folder's colour tag: a strip along the tab, and the active one washed in it. Tabs
+            // one under another have it after the icon instead, as the folders listed below them.
             .when_some(tab.label.as_ref(), |d, label| {
                 let strip = div()
                     .absolute()
@@ -575,18 +576,25 @@ impl Sidebar {
                             .bg(label.wash()),
                     )
                 })
-                .child(if horizontal {
-                    strip
-                        .top_0()
-                        .left(theme::s_6())
-                        .right(theme::s_6())
-                        .h(thick)
+                .children(if horizontal {
+                    Some(
+                        strip
+                            .top_0()
+                            .left(theme::s_6())
+                            .right(theme::s_6())
+                            .h(thick),
+                    )
+                } else if split {
+                    // Two folders, each with an icon.
+                    Some(
+                        strip
+                            .left_0()
+                            .top(theme::s_6())
+                            .bottom(theme::s_6())
+                            .w(thick),
+                    )
                 } else {
-                    strip
-                        .left_0()
-                        .top(theme::s_6())
-                        .bottom(theme::s_6())
-                        .w(thick)
+                    None
                 })
             })
             // Asked for again in the background (middle click): fades out from the accent color.
@@ -688,7 +696,19 @@ impl Sidebar {
                 Some(input) => crate::place_names::rename_box(input),
                 None => tab_title(ix, title, tab),
             };
-            row.gap(theme::s_8()).child(icon).child(title)
+            let bar = tab.label.as_ref().filter(|_| !horizontal).map(|label| {
+                label
+                    .bar(theme::s_12(), theme::s_12())
+                    .debug_selector(move || format!("tab-label-{ix}"))
+            });
+            row.gap(if horizontal {
+                theme::s_8()
+            } else {
+                theme::s_12()
+            })
+            .child(icon)
+            .children(bar)
+            .child(title)
         };
         let row = if tab.pinned {
             // Pinned: a pin instead of the close button, always shown; clicking it unpins.

@@ -266,7 +266,6 @@ impl Sidebar {
             .gap(if large { theme::s_4() } else { theme::s_2() })
             .rounded(theme::r_8())
             .cursor_pointer()
-            .relative()
             .text_size(theme::fs_12())
             .when(here, |d| {
                 // Drawn by the tile once its highlight has travelled here (#605).
@@ -281,11 +280,19 @@ impl Sidebar {
                 d.text_color(theme::text_muted())
                     .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
             })
-            .child(glyph)
+            .child(
+                div()
+                    .relative()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .child(glyph)
+                    // Its colour tag, beside the icon as in the rows.
+                    .children(crate::labels::mark_of(path, cx).map(|mark| {
+                        mark.stripe().absolute().right(theme::scaled_px(-7.))
+                    })),
+            )
             .child(name)
-            .children(crate::labels::mark_of(path, cx).map(|mark| {
-                mark.dot().absolute().top(theme::s_4()).right(theme::s_4())
-            }))
             .with_file_drop(drops, cx)
             // Drag to reorder (live, see `tile_drag_shell`) or onto the list below.
             .on_drag(dragged, move |dragged, grab, _, cx| {

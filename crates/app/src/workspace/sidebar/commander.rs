@@ -242,7 +242,7 @@ impl Sidebar {
             .py(theme::s_2())
             .flex()
             .items_center()
-            .gap(theme::s_8())
+            .gap(theme::s_12())
             .px(theme::s_4())
             .rounded(theme::r_4())
             .cursor_pointer()
@@ -253,8 +253,8 @@ impl Sidebar {
                     .into()
             })
             .child(icon)
+            .children(label.map(|mark| mark.bar(theme::s_12(), theme::s_12())))
             .child(text)
-            .children(label.map(|mark| mark.dot()))
             .on_click(cx.listener(move |_, e: &ClickEvent, _, cx| {
                 cx.emit(SidebarEvent::Open {
                     path: open.clone(),

@@ -271,7 +271,7 @@ impl Sidebar {
                     .min_w_0()
                     .flex()
                     .items_center()
-                    .pl(theme::s_4())
+                    .pl(theme::s_8())
                     .child(
                         div()
                             .min_w_0()

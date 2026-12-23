@@ -553,9 +553,14 @@ impl Decoration {
         )
     }
 
-    /// The dot of the folder's colour tag.
-    pub(super) fn label_dot(&self) -> Option<Div> {
-        self.label.as_ref().map(crate::labels::Mark::dot)
+    /// The bar of the folder's colour tag, after its icon in a row whose items are `gap` apart.
+    pub(super) fn label_bar(&self, gap: Pixels) -> Option<Div> {
+        self.label.as_ref().map(|label| label.bar(gap, gap))
+    }
+
+    /// The same on a tile, in its corner: the name is under the icon there.
+    pub(super) fn label_stripe(&self) -> Option<Div> {
+        self.label.as_ref().map(crate::labels::Mark::stripe)
     }
 
     /// [`Self::state_badge`] for a tile, where a picture may lie under it: on a small round

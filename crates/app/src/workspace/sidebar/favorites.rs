@@ -561,7 +561,7 @@ impl Sidebar {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .pl(theme::s_4())
+                    .pl(theme::s_8())
                     .child(t!("recycle.title").into_owned()),
             )
             .on_click(self.on_window(move |this, e: &ClickEvent, window, cx| {

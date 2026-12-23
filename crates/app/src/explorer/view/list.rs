@@ -515,7 +515,6 @@ impl Explorer {
                 RenamePlace::Row,
                 Some(press),
                 rename_box_h(self.row_height()),
-                decor.label_dot(),
             ))
             .children(super::super::compare::compare_badge(
                 self.compare_mark(&entry.name),
@@ -610,6 +609,12 @@ impl Explorer {
                                 ),
                                 cx,
                             ))
+                            // The box a name is typed in starts where the bar is.
+                            .children(
+                                decor
+                                    .label_bar(layout::col_gap())
+                                    .filter(|_| rename_input.is_none()),
+                            )
                             .child(self.name_column(ix, entry, rename_input, &decor, cx)),
                     )
                     .when(columns, |d| d.children(Self::column_row_tail(entry)))
@@ -889,7 +894,6 @@ impl Explorer {
                 RenamePlace::Tile,
                 None,
                 theme::s_24(),
-                None,
             ),
             None => div()
                 .debug_selector({
@@ -935,7 +939,7 @@ impl Explorer {
     pub(super) fn corner_marks(&self, ix: usize, entry: &Entry, decor: &Decoration) -> Option<Div> {
         let compared = super::super::compare::compare_badge(self.compare_mark(&entry.name));
         let state = decor.state_on_tile(ix);
-        let label = decor.label_dot();
+        let label = decor.label_stripe();
         (compared.is_some() || state.is_some() || label.is_some()).then(|| {
             div()
                 .debug_selector(move || format!("corner-marks-{ix}"))
@@ -1615,6 +1619,7 @@ impl Explorer {
                         theme::icon(),
                         self.measured.ui_scale,
                     ))
+                    .children(decor.label_bar(layout::col_gap()))
                     .child(
                         div()
                             .flex_1()
@@ -1635,7 +1640,6 @@ impl Explorer {
                                     .truncate()
                                     .child(decor.name_text()),
                             )
-                            .children(decor.label_dot())
                             .children(hit.snippet.clone().map(|line| {
                                 div()
                                     .flex_1()

@@ -191,17 +191,27 @@ impl Mark {
         }
     }
 
-    /// The round dot beside a folder's name.
-    pub(crate) fn dot(&self) -> Div {
+    /// The tag's bar, upright beside a folder's icon.
+    pub(crate) fn stripe(&self) -> Div {
         div()
             .debug_selector({
                 let name = self.name.clone();
-                move || format!("label-dot:{name}")
+                move || format!("label-bar:{name}")
             })
             .flex_none()
-            .size(theme::s_8())
+            .w(theme::scaled_px(3.))
+            .h(theme::scaled_px(14.))
             .rounded(theme::R_FULL)
             .bg(self.ink())
+    }
+
+    /// [`Self::stripe`] between the icon and the name of a row whose items are `gap` apart, in the
+    /// middle of the `room` seen between the two. It takes none itself: the names of the rows stay
+    /// in line, tagged or not.
+    pub(crate) fn bar(&self, gap: gpui::Pixels, room: gpui::Pixels) -> Div {
+        let thick = theme::scaled_px(3.);
+        let left = ((room - thick) / 2.).floor() - gap;
+        self.stripe().ml(left).mr(-(left + thick + gap))
     }
 
     /// The tag's name on its colour, beside a tab's title.

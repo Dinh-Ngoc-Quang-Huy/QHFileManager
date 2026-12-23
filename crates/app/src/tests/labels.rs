@@ -96,12 +96,12 @@ fn a_tag_shows_wherever_the_folder_does(cx: &mut TestAppContext) {
     assert_eq!(tagged(&settings(cx), r"C:\kt"), Some(2));
     assert!(cx.debug_bounds("path-label").is_some(), "beside the path");
     assert!(cx.debug_bounds("tab-label-0").is_some(), "on the tab");
-    let dot: &'static str = Box::leak(format!("label-dot:{row}").into_boxed_str());
-    assert!(cx.debug_bounds(dot).is_none(), "it only follows");
+    let bar: &'static str = Box::leak(format!("label-bar:{row}").into_boxed_str());
+    assert!(cx.debug_bounds(bar).is_none(), "it only follows");
 
     cx.update(|_, cx| labels::give(&[PathBuf::from(r"C:\kt\CAD")], Some(2), cx));
     cx.run_until_parked();
-    assert!(cx.debug_bounds(dot).is_some(), "in the list");
+    assert!(cx.debug_bounds(bar).is_some(), "in the list");
 
     let pair = (PathBuf::from(r"C:\kt"), PathBuf::from(r"C:\Kien truc"));
     cx.update(|_, cx| crate::workspace::follow_own_renames(&[pair], cx));
