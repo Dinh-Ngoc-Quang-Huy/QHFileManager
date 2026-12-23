@@ -1170,6 +1170,10 @@ pub(crate) struct Settings {
     pub(crate) compact_path: bool,
     /// The path bar's text size in px; 0: as the rest of the app (`text_size`).
     pub(crate) path_text_size: u32,
+    /// The room added around the `\\` of a compact path, in px.
+    pub(crate) path_gap: u32,
+    /// The size of the tabs' titles in px; 0: as the rest of the app (`text_size`).
+    pub(crate) tab_text_size: u32,
     /// The colour tags folders can have (`labels.rs`).
     pub(crate) folder_labels: Vec<crate::labels::Label>,
     /// The folders that have one.
@@ -1563,6 +1567,8 @@ impl Default for Settings {
             commander_sidebar: false,
             compact_path: false,
             path_text_size: 0,
+            path_gap: 0,
+            tab_text_size: 0,
             folder_labels: crate::labels::defaults(),
             labeled_folders: crate::labels::Labeled::new(),
             text_size: 14,

@@ -62,8 +62,8 @@ actions!(
 /// The width of a › between crumbs: with "Compact path" the narrow `\` (`chevron`).
 fn chevron_w() -> Pixels {
     if prefs::compact_path() {
-        // As narrow as the `\\` itself: a long path takes the fewest lines.
-        (prefs::path_text() * 0.45).ceil()
+        // As narrow as the `\\` itself, and the room asked for: a long path takes few lines.
+        (prefs::path_text() * 0.45).ceil() + prefs::path_gap()
     } else {
         theme::s_20()
     }

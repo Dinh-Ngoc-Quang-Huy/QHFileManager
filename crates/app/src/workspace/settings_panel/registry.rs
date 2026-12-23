@@ -708,6 +708,33 @@ pub(super) static ROWS: &[Row] = &[
     .holds(plain!(path_text_size, |s| appearance::path_text_name(
         s.path_text_size
     ))),
+    Row::new(
+        (P::Appearance, G::Type, 37),
+        "path-gap",
+        "settings.path_gap",
+        appearance::path_gap,
+    )
+    .sub()
+    .words(&[
+        "space",
+        "spacing",
+        "path",
+        "separator",
+        "backslash",
+        "compact",
+    ])
+    .holds(plain!(path_gap, |s| appearance::path_gap_name(s.path_gap))),
+    Row::new(
+        (P::Appearance, G::Type, 38),
+        "tab-text-size",
+        "settings.tab_text_size",
+        appearance::tab_text_size,
+    )
+    .sub()
+    .words(&["font", "size", "tab", "tabs", "title"])
+    .holds(plain!(tab_text_size, |s| appearance::path_text_name(
+        s.tab_text_size
+    ))),
     // Where the layout editor and the way back to the built-in arrangement can always be found,
     // whatever was hidden; the arrangement itself isn't a setting of any row (`layout.rs`).
     Row::new(

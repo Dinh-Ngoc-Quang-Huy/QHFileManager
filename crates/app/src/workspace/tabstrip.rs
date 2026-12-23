@@ -146,6 +146,8 @@ pub(super) struct Strip {
     /// The tab last scrolled into view there (the active one, once each time it changes), and
     /// the strip's width then.
     pub(super) revealed: std::cell::Cell<Option<(usize, Pixels)>>,
+    /// The two strips of the dual-pane mode (`dual.rs`), left and right: each scrolls by itself.
+    pub(super) sides: [SideStrip; 2],
     /// The tab on top the pointer rests on (its place), as the strip was last laid out: its
     /// close button shows and takes its room from the title.
     pub(super) hovered: Rc<std::cell::Cell<Option<usize>>>,
@@ -155,6 +157,14 @@ pub(super) struct Strip {
     /// leaves the strip (#488), as in Chrome: the next tab's close button comes under the
     /// pointer, so several can be closed in a row.
     pub(super) hold: std::cell::Cell<Option<Pixels>>,
+}
+
+/// One side's strip in dual-pane mode: as [`Strip::scroll`] and [`Strip::revealed`], the tab
+/// counted among the side's own.
+#[derive(Default)]
+pub(super) struct SideStrip {
+    pub(super) scroll: ScrollHandle,
+    pub(super) revealed: std::cell::Cell<Option<(usize, Pixels)>>,
 }
 
 /// Whether the tabs overflow the strip and which ways it can scroll, as last laid out.
@@ -232,9 +242,16 @@ fn hovered_tab(scroll: &ScrollHandle, window: &Window, cx: &App) -> Option<usize
 }
 
 impl Workspace {
+    /// The scroll handle of the strip on top, or of `side`'s in dual-pane mode.
+    fn strip_scroll(&self, side: Option<u8>) -> &ScrollHandle {
+        side.map_or(&self.strip.scroll, |side| {
+            &self.strip.sides[usize::from(side.min(1))].scroll
+        })
+    }
+
     /// A press on the scroll button at one end of the strip.
-    fn scroll_strip(&mut self, forward: bool, cx: &mut Context<Self>) {
-        let scroll = &self.strip.scroll;
+    fn scroll_strip(&mut self, side: Option<u8>, forward: bool, cx: &mut Context<Self>) {
+        let scroll = self.strip_scroll(side);
         let view = scroll.bounds();
         let items: Vec<(Pixels, Pixels)> = (0..scroll.children_count())
             .filter_map(|ix| scroll.bounds_for_item(ix))
@@ -255,8 +272,10 @@ impl Workspace {
     }
 
     /// The scroll button at the start (`forward` false) or the end of the strip, drawn while the
-    /// tabs overflow; dimmed once the strip is scrolled all the way that way (#541).
+    /// tabs overflow; dimmed once the strip is scrolled all the way that way (#541). `side`: whose
+    /// strip, in dual-pane mode.
     pub(super) fn strip_scroll_button(
+        side: Option<u8>,
         forward: bool,
         enabled: bool,
         cx: &mut Context<Self>,
@@ -268,7 +287,7 @@ impl Workspace {
         };
         div()
             .id(id)
-            .debug_selector(|| id.to_owned())
+            .debug_selector(|| side.map_or_else(|| id.to_owned(), |side| format!("{id}-{side}")))
             .a11y_button(label)
             .a11y_disabled(!enabled)
             .w(theme::s_24())
@@ -282,7 +301,7 @@ impl Workspace {
                 d.cursor_pointer()
                     .hover(|s| s.bg(theme::wash_strong()))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.scroll_strip(forward, cx);
+                        this.scroll_strip(side, forward, cx);
                     }))
             })
             .child(
@@ -329,6 +348,35 @@ impl Workspace {
         .into_any_element()
     }
 
+    /// [`Self::strip_watch`] for `side`'s strip in dual-pane mode.
+    pub(super) fn side_strip_watch(&self, side: u8, drawn: StripEdges) -> AnyElement {
+        let scroll = self.strip_scroll(Some(side)).clone();
+        canvas(
+            move |_, window, _| {
+                if StripEdges::of(&scroll) != drawn {
+                    window.on_next_frame(|window, _| window.refresh());
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .into_any_element()
+    }
+
+    /// Scrolls the tab at `shown` among `side`'s own into view each time it changes or the strip
+    /// changes width, as the strip on top does.
+    pub(super) fn reveal_side_tab(&self, side: u8, shown: usize) {
+        let strip = &self.strip.sides[usize::from(side.min(1))];
+        let reveal = (shown, strip.scroll.bounds().size.width);
+        if strip.revealed.get() != Some(reveal) && strip.scroll.bounds_for_item(shown).is_some() {
+            strip.revealed.set(Some(reveal));
+            strip.scroll.scroll_to_item(shown);
+        }
+    }
+
     /// The width an unpinned tab on top is given (it shrinks from there, see `TAB_MIN_W`): the
     /// width of the tab just closed with the mouse while the pointer stays on the strip (#488),
     /// else the usual one.
@@ -367,7 +415,7 @@ impl Workspace {
             // Pinned tabs are drawn in the smaller size (`TabRow` in `render_tab`).
             window
                 .text_system()
-                .shape_line(title, theme::fs_13(), &[run], None)
+                .shape_line(title, crate::prefs::tab_text(true), &[run], None)
                 .width
         };
         // As `render_tab` lays a tab out: the padding, the icon, the title between gaps, the pin.

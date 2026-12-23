@@ -253,7 +253,7 @@ pub(super) fn text_size(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElem
     )
 }
 
-/// What a path bar text size is called: "As the app" for 0.
+/// What a text size of the path bar or the tabs is called: "As the app" for 0.
 pub(super) fn path_text_name(size: u32) -> Cow<'static, str> {
     if size == 0 {
         t!("settings.path_text_auto")
@@ -276,6 +276,49 @@ pub(super) fn path_text_size(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> An
             &options,
             p.s.path_text_size,
             |st, v| st.path_text_size = v,
+            p.ui,
+        ),
+    )
+}
+
+/// What the room around the `\\` of a path is called: "Tightest" for none.
+pub(super) fn path_gap_name(gap: u32) -> Cow<'static, str> {
+    if gap == 0 {
+        t!("settings.path_gap_none")
+    } else {
+        Cow::Owned(format!("+{gap} px"))
+    }
+}
+
+/// The room around the `\\` between the folders of a compact path.
+pub(super) fn path_gap(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    sub_row_with(
+        t!("settings.path_gap"),
+        Some(t!("settings.path_gap_desc")),
+        choice(
+            "path-gap",
+            &crate::prefs::PATH_GAPS.map(|gap| (gap, path_gap_name(gap))),
+            p.s.path_gap,
+            |st, v| st.path_gap = v,
+            p.ui,
+        ),
+    )
+}
+
+/// The size of the tabs' titles, on its own.
+pub(super) fn tab_text_size(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    let options: Vec<(u32, Cow<'static, str>)> = std::iter::once(0)
+        .chain(crate::prefs::TAB_TEXT_SIZES)
+        .map(|size| (size, path_text_name(size)))
+        .collect();
+    sub_row_with(
+        t!("settings.tab_text_size"),
+        Some(t!("settings.tab_text_size_desc")),
+        choice(
+            "tab-text-size",
+            &options,
+            p.s.tab_text_size,
+            |st, v| st.tab_text_size = v,
             p.ui,
         ),
     )

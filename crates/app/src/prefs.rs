@@ -31,6 +31,8 @@ static WINDOWS_ICONS: AtomicBool = AtomicBool::new(false);
 /// The path bar's crumbs small and alike, `\\` between them.
 static COMPACT_PATH: AtomicBool = AtomicBool::new(false);
 static PATH_TEXT: AtomicU32 = AtomicU32::new(0);
+static PATH_GAP: AtomicU32 = AtomicU32::new(0);
+static TAB_TEXT: AtomicU32 = AtomicU32::new(0);
 /// Downloads is grouped by date (Today, Yesterday, ...), as in File Explorer.
 static DOWNLOADS_BY_DATE: AtomicBool = AtomicBool::new(true);
 /// The Age column's badges are colored by how old the file is.
@@ -704,8 +706,13 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
     ] {
         changed |= slot.swap(value, Ordering::Relaxed) != value;
     }
-    changed |=
-        PATH_TEXT.swap(settings.path_text_size, Ordering::Relaxed) != settings.path_text_size;
+    for (slot, value) in [
+        (&PATH_TEXT, settings.path_text_size),
+        (&PATH_GAP, settings.path_gap),
+        (&TAB_TEXT, settings.tab_text_size),
+    ] {
+        changed |= slot.swap(value, Ordering::Relaxed) != value;
+    }
     SINGLE_CLICK.store(settings.single_click, Ordering::Relaxed);
     POINT_TO_SELECT.store(settings.point_to_select, Ordering::Relaxed);
     crate::platform::sys::set_fast_recycle(settings.fast_recycle);
@@ -796,6 +803,30 @@ pub(crate) fn path_text() -> gpui::Pixels {
     match PATH_TEXT.load(Ordering::Relaxed) {
         0 => theme::fs_14(),
         px => theme::scaled_px(px.clamp(PATH_TEXT_SIZES[0], 24) as f32),
+    }
+}
+
+/// The room Settings offers to add around the `\\` of a compact path, in px.
+pub(crate) const PATH_GAPS: [u32; 9] = [0, 1, 2, 3, 4, 6, 8, 10, 12];
+
+/// The room added around the `\\` of a compact path, both sides together.
+pub(crate) fn path_gap() -> gpui::Pixels {
+    theme::scaled_px(PATH_GAP.load(Ordering::Relaxed).min(24) as f32)
+}
+
+/// The sizes of a tab's title Settings offers, in px, besides the app's own.
+pub(crate) const TAB_TEXT_SIZES: [u32; 8] = [9, 10, 11, 12, 13, 14, 15, 16];
+
+/// The size of a tab's title: its own, or the app's body text; a pinned tab's is a step smaller.
+pub(crate) fn tab_text(pinned: bool) -> gpui::Pixels {
+    let step = if pinned {
+        theme::fs_14() - theme::fs_13()
+    } else {
+        gpui::px(0.)
+    };
+    match TAB_TEXT.load(Ordering::Relaxed) {
+        0 => theme::fs_14() - step,
+        px => theme::scaled_px(px.clamp(TAB_TEXT_SIZES[0], 20) as f32) - step,
     }
 }
 

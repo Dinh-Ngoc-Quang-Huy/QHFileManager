@@ -456,12 +456,11 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// One side's tabs, "+" after them. Dropping a tab here moves it to this side.
-    fn render_side_strip(&self, side: u8, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    /// The tabs of [`Self::render_side_strip`].
+    fn side_strip_tabs(&self, side: u8, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let focused = self.focused_side() == side;
         let shown = self.shown_tab(side);
-        let tabs: Vec<AnyElement> = self
-            .side_tabs(side)
+        self.side_tabs(side)
             .map(|ix| {
                 let pinned = self.tabs[ix].pinned;
                 // The tab the other side shows: marked under its title, as the side's own.
@@ -496,8 +495,12 @@ impl Workspace {
                     })
                     .into_any_element()
             })
-            .collect();
-        let new_tab = div()
+            .collect()
+    }
+
+    /// "+" after the tabs of `side`.
+    fn side_new_tab(side: u8, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        div()
             .id(("dual-new-tab", usize::from(side)))
             .a11y_button(t!("sidebar.new_tab"))
             .size(theme::h_ctl())
@@ -522,10 +525,25 @@ impl Workspace {
                     this.activate(ix, window, cx);
                 }
                 this.open_palette(&OpenPalette, window, cx);
-            }));
+            }))
+    }
+
+    /// One side's tabs, "+" after them. Dropping a tab here moves it to this side.
+    fn render_side_strip(&self, side: u8, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let shown = self.shown_tab(side);
+        let tabs = self.side_strip_tabs(side, cx);
+        let new_tab = Self::side_new_tab(side, cx);
+        if let Some(at) = self.side_tabs(side).position(|ix| Some(ix) == shown) {
+            self.reveal_side_tab(side, at);
+        }
+        // Tabs cut off: the buttons at both ends say so and step to them, and a list has them all,
+        // as on the strip of a single pane.
+        let scroll = self.strip.sides[usize::from(side.min(1))].scroll.clone();
+        let edges = tabstrip::StripEdges::of(&scroll);
         div()
             .id(("dual-strip", usize::from(side)))
             .debug_selector(move || format!("dual-strip-{side}"))
+            .relative()
             .h_full()
             .pl(theme::s_8())
             .pr(theme::s_8())
@@ -548,6 +566,20 @@ impl Workspace {
                     }
                 }),
             )
+            .when(edges.overflow, |d| {
+                d.child(Self::strip_scroll_button(
+                    Some(side),
+                    false,
+                    edges.back,
+                    cx,
+                ))
+            })
+            // A tab or files dragged to either end scroll the tabs that way.
+            .children(crate::explorer::edge_scroller(
+                scroll.clone(),
+                crate::explorer::ScrollAxis::Horizontal,
+                cx,
+            ))
             .child(
                 div()
                     .id(("dual-strip-tabs", usize::from(side)))
@@ -556,8 +588,24 @@ impl Workspace {
                     .gap(theme::s_4())
                     .min_w_0()
                     .overflow_x_scroll()
+                    .track_scroll(&scroll)
                     .children(tabs),
             )
+            .when(edges.overflow, |d| {
+                d.child(Self::strip_scroll_button(
+                    Some(side),
+                    true,
+                    edges.forward,
+                    cx,
+                ))
+                .child(Self::all_tabs_list(
+                    Some(side),
+                    tabstrip::TitleFold::KEPT,
+                    cx,
+                ))
+            })
             .child(new_tab)
+            // After the tabs, so it reads their layout of this frame.
+            .child(self.side_strip_watch(side, edges))
     }
 }

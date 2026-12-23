@@ -637,7 +637,7 @@ impl Workspace {
         };
         strip
             .when(edges.overflow && !in_title, |d| {
-                d.child(Self::strip_scroll_button(false, edges.back, cx))
+                d.child(Self::strip_scroll_button(None, false, edges.back, cx))
             })
             // Under the tabs: where the active tab's highlight travels.
             .child(self.sidebar.read(cx).tabs_glide.layer(scroll.clone()))
@@ -664,9 +664,9 @@ impl Workspace {
                     .children(tabs),
             )
             .when(edges.overflow && !in_title, |d| {
-                d.child(Self::strip_scroll_button(true, edges.forward, cx))
+                d.child(Self::strip_scroll_button(None, true, edges.forward, cx))
                     // Every tab, to pick one without scrolling to it: as in the title bar.
-                    .child(Self::all_tabs_list(tabstrip::TitleFold::KEPT, cx))
+                    .child(Self::all_tabs_list(None, tabstrip::TitleFold::KEPT, cx))
             })
             // After the tabs, so it reads their layout of this frame.
             .when(in_title, |d| d.child(self.strip_watch(edges)))

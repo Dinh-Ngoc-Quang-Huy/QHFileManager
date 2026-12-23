@@ -7,6 +7,11 @@
 - **Thẻ màu cho thư mục**: chuột phải vào tab hoặc thư mục, chọn **Phân loại** để gắn màu (Kiến trúc, Kết cấu, MEP, Hồ sơ gửi đi, hoặc tự thêm). Màu hiện ở tab, cạnh đường dẫn, cột trái và danh sách; thư mục con tự theo thư mục cha.
 - **Tab trùng tên tự thêm tên thư mục cha**, ví dụ hai tab `CAD` thành `CAD · Kien truc` và `CAD · Ket cau`.
 - **Cỡ chữ riêng cho đường dẫn** trong Cài đặt › Giao diện; ở chế độ đường dẫn gọn, khoảng cách quanh dấu `\` đã ép sát để đường dẫn dài tốn ít hàng hơn.
+- **Chỉnh khoảng cách dấu `\`** trên đường dẫn gọn và **cỡ chữ tên tab**, cùng nằm trong Cài đặt › Giao diện.
+
+### Fixes
+
+- **Hai khung, mở nhiều tab**: tab tràn ra ngoài không còn bị khuất. Có mũi tên cuộn ở hai đầu, nút liệt kê mọi tab của khung, và tab đang mở luôn được cuộn vào tầm nhìn.
 
 ## 1.0.2 (2026-12-22)
 

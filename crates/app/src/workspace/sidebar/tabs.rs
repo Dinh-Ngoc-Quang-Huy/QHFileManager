@@ -535,7 +535,7 @@ impl Sidebar {
             } else {
                 row_h
             })
-            .when(tab.pinned, |d| d.text_size(theme::fs_13()))
+            .text_size(crate::prefs::tab_text(tab.pinned))
             .flex()
             .flex_none()
             .items_center()
@@ -796,7 +796,12 @@ fn tab_title(ix: usize, title: SharedString, tab: &super::TabRow) -> AnyElement 
                 .flex()
                 .flex_none()
                 .items_center()
-                .child(label.chip()),
+                // Not larger than the title it stands beside.
+                .child(
+                    label
+                        .chip()
+                        .text_size(theme::fs_12().min(crate::prefs::tab_text(false))),
+                ),
         )
         .into_any_element()
 }

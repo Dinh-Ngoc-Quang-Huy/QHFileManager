@@ -384,3 +384,72 @@ fn a_pinned_tab_on_top_shows_its_whole_title_while_there_is_room(cx: &mut TestAp
         "and no more than it needs: {title:?} for {wanted:?}"
     );
 }
+
+/// In dual-pane mode each side's strip scrolls by itself. It had nothing to say so: tabs past its
+/// end were gone from sight, the one just opened among them.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn a_sides_strip_shows_there_are_more_tabs(cx: &mut TestAppContext) {
+    let (ws, cx) = strip_with_tabs(cx, 12, 2, 1400.);
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.dual_pane = true, cx);
+        });
+    });
+    settle(cx);
+    assert!(
+        cx.debug_bounds("strip-scroll-right-0").is_none(),
+        "no buttons while the tabs fit"
+    );
+    open_more(&ws, cx, 2, 12);
+    settle(cx);
+    let strip = bounds(cx, "dual-strip-0");
+    let inside = |b: Bounds<Pixels>| b.left() >= strip.left() && b.right() <= strip.right();
+    let active = ws.update(cx, |ws, _| ws.active);
+    assert!(
+        inside(bounds(cx, tab_part("tab", active))),
+        "the tab just opened is in view"
+    );
+    assert!(!inside(bounds(cx, "tab-0")), "the first isn't");
+    // The buttons step to the ones cut off, and every tab of the side is in the list.
+    for _ in 0..12 {
+        let at = bounds(cx, "strip-scroll-left-0").center();
+        cx.simulate_click(at, Modifiers::none());
+        settle(cx);
+    }
+    assert!(inside(bounds(cx, "tab-0")), "back at the first");
+    let right = bounds(cx, "strip-scroll-right-0");
+    assert!(inside(right));
+    assert!(
+        cx.debug_bounds("strip-scroll-right-1").is_none(),
+        "the other side's tabs fit"
+    );
+    // Switched to from elsewhere (a key), a tab out of view comes back into it.
+    ws.update_in(cx, |ws, window, cx| ws.activate(active, window, cx));
+    settle(cx);
+    ws.update_in(cx, |ws, window, cx| ws.activate(0, window, cx));
+    settle(cx);
+    assert!(inside(bounds(cx, "tab-0")));
+}
+
+/// The tabs' titles have a size of their own (Settings › Appearance).
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn the_titles_have_a_size_of_their_own(cx: &mut TestAppContext) {
+    let (_ws, cx) = strip_with_tabs(cx, 1, 1, 1400.);
+    let set = |cx: &mut VisualTestContext, size: u32| {
+        cx.update(|_, cx| {
+            crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+                s.update(|st| st.tab_text_size = size, cx);
+            });
+        });
+        settle(cx);
+    };
+    let auto = cx.update(|_, _| crate::prefs::tab_text(false));
+    assert_eq!(auto, theme::fs_14(), "the app's own");
+    set(cx, 10);
+    assert_eq!(crate::prefs::tab_text(false), theme::scaled_px(10.));
+    assert!(crate::prefs::tab_text(true) < crate::prefs::tab_text(false));
+    set(cx, 0);
+    assert_eq!(crate::prefs::tab_text(false), auto);
+}

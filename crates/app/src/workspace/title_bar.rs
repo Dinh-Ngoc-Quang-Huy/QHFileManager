@@ -214,7 +214,7 @@ impl Workspace {
                     .child(drag_area("title-ws-end", cx).flex_none().w(theme::s_4()).h_full())
             })
             .child(self.render_tab_strip(true, window, cx))
-            .when(list, |d| d.child(Self::all_tabs_list(fold, cx)))
+            .when(list, |d| d.child(Self::all_tabs_list(None, fold, cx)))
             .when(fold.new_tab, |d| d.child(Self::title_new_tab(cx)))
             // The empty title bar: the window's drag area, never narrower than its minimum.
             .child(
@@ -321,14 +321,27 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// "All tabs": lists every tab to switch to, with what the row had no room for (`fold`).
-    pub(super) fn all_tabs_list(fold: tabstrip::TitleFold, cx: &mut Context<Self>) -> AnyElement {
+    /// "All tabs": lists every tab to switch to, with what the row had no room for (`fold`); in
+    /// dual-pane mode the tabs of `side`.
+    pub(super) fn all_tabs_list(
+        side: Option<u8>,
+        fold: tabstrip::TitleFold,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         crate::components::IconButton::new("all-tabs", Icon::ChevronRight, t!("tabs.all"))
             .turn(std::f32::consts::FRAC_PI_2)
             .into_div()
             .tooltip_below(t!("tabs.all").into_owned())
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
-                let items = this.all_tabs_menu(fold, cx);
+                let mut items = this.all_tabs_menu(fold, cx);
+                if let Some(side) = side {
+                    items.retain(|(_, action)| match action {
+                        SidebarAction::SwitchToTab(ix) => {
+                            this.tabs.get(*ix).is_some_and(|tab| tab.side == side)
+                        }
+                        _ => true,
+                    });
+                }
                 this.open_sidebar_menu(e.position(), items, cx);
             }))
             .into_any_element()
