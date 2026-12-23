@@ -29,6 +29,8 @@ struct FakeHost {
     background_blocked: AtomicBool,
     /// The version an installer failed on before Arke started.
     failed_before: Mutex<Option<String>>,
+    /// What a check finds.
+    finds: Mutex<Option<Release>>,
     /// The channels the app asked GitHub about.
     checks: Mutex<Vec<Channel>>,
     downloads: Mutex<Vec<Asked>>,
@@ -39,7 +41,7 @@ struct FakeHost {
 impl Host for FakeHost {
     fn check(&self, channel: Channel) -> Result<Option<Release>, UpdateError> {
         self.checks.lock().push(channel);
-        Ok(None)
+        Ok(self.finds.lock().clone())
     }
 
     fn can_update(&self) -> bool {
@@ -958,4 +960,101 @@ fn with_automatic_updates_off_the_card_offers_the_download(cx: &mut TestAppConte
     let buttons = screen::Screen::read(cx).labels("Button");
     assert!(buttons.contains(&t!("update.install").into_owned()));
     assert!(buttons.contains(&t!("update.notes").into_owned()));
+}
+
+/// The first window of day 100 opens, and its check finds `version`, which starts downloading.
+fn first_window_finds(host: &FakeHost, cx: &mut VisualTestContext, version: &str) {
+    *host.finds.lock() = Some(release(version));
+    cx.update(|_, cx| update_quiet::window_on(100, cx));
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while host.asked().is_empty() {
+        assert!(std::time::Instant::now() < deadline, "nothing downloads");
+        std::thread::sleep(Duration::from_millis(5));
+        cx.run_until_parked();
+    }
+}
+
+fn setup_file(host: &FakeHost, cx: &mut VisualTestContext) -> PathBuf {
+    let setup = PathBuf::from(r"C:\fake\updates\QHFileManager-99.0.0-setup.exe");
+    host.report(Report::Done(Ok(setup.clone())));
+    cx.run_until_parked();
+    setup
+}
+
+/// The first window of a day looks for an update at once, however recent the last check; the
+/// day's other windows don't, and with automatic updates off none does.
+#[gpui::test]
+fn the_days_first_window_looks_for_an_update(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    let host = fake_host(cx);
+    let auto = |cx: &mut VisualTestContext, on: bool| {
+        cx.update(|_, cx| {
+            SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.update_auto = on, cx));
+        });
+    };
+    auto(cx, false);
+    cx.update(|_, cx| update_quiet::window_on(100, cx));
+    assert_eq!(state(cx), UpdateState::Idle, "automatic updates are off");
+    auto(cx, true);
+    cx.update(|_, cx| update_quiet::window_on(100, cx));
+    assert_eq!(state(cx), UpdateState::Checking);
+    wait_for_check(&host);
+    cx.update(|_, cx| UpdateState::set(cx, UpdateState::Idle));
+    cx.update(|_, cx| update_quiet::window_on(100, cx));
+    assert_eq!(state(cx), UpdateState::Idle, "once a day");
+    cx.update(|_, cx| update_quiet::window_on(101, cx));
+    assert_eq!(state(cx), UpdateState::Checking, "the next day again");
+}
+
+/// What the day's first window finds goes in by itself after the countdown, with the tabs, also
+/// when Windows will ask for approval.
+#[gpui::test]
+fn the_days_update_goes_in_after_the_countdown(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    let host = fake_host(cx);
+    host.needs_approval.store(true, Ordering::Relaxed);
+    first_window_finds(&host, cx, "99.0.0");
+    let setup = setup_file(&host, cx);
+    assert!(drawn(cx, "update-notice-later"), "the card says so");
+    assert!(host.applied().is_empty(), "not before the countdown");
+    cx.executor().advance_clock(update_quiet::COUNTDOWN);
+    cx.run_until_parked();
+    assert_eq!(host.applied(), [(setup, Launch::Window)]);
+    crate::update::release_setup();
+}
+
+/// "Later" keeps it waiting that day, behind the badge; the next day's first window counts down
+/// again.
+#[gpui::test]
+fn later_keeps_the_days_update_waiting(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    let host = fake_host(cx);
+    first_window_finds(&host, cx, "99.0.0");
+    let file = downloaded("99.0.0");
+    host.report(Report::Done(Ok(file.clone())));
+    cx.run_until_parked();
+    let later = cx.debug_bounds("update-notice-later").expect("the card");
+    cx.simulate_click(later.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(!drawn(cx, "update-notice"));
+    cx.executor().advance_clock(update_quiet::COUNTDOWN);
+    cx.run_until_parked();
+    cx.update(|_, cx| update_quiet::window_on(100, cx));
+    cx.executor().advance_clock(update_quiet::COUNTDOWN);
+    cx.run_until_parked();
+    assert!(host.applied().is_empty(), "not that day");
+    assert!(drawn(cx, "update-badge-restart"), "the badge stays");
+
+    cx.update(|_, cx| update_quiet::window_on(101, cx));
+    cx.run_until_parked();
+    assert!(drawn(cx, "update-notice-later"));
+    cx.executor().advance_clock(update_quiet::COUNTDOWN);
+    cx.run_until_parked();
+    assert_eq!(host.applied(), [(file, Launch::Window)]);
 }

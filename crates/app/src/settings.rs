@@ -1135,6 +1135,11 @@ pub(crate) struct Settings {
     /// QHFileManager: image under the right pane of a dual or split view; `None` uses
     /// [`Self::background_image`] there too.
     pub(crate) background_image_right: Option<PathBuf>,
+    /// QHFileManager: the folder background pictures are taken from at random, how often in
+    /// minutes (0: only by hand), and when it last happened (Unix seconds). See `backdrop.rs`.
+    pub(crate) background_folder: Option<PathBuf>,
+    pub(crate) background_minutes: u32,
+    pub(crate) background_changed: Option<u64>,
     /// Background image opacity in percent.
     pub(crate) background_opacity: u8,
     /// Interface scale in percent (80..=150), on top of the Windows DPI scale.
@@ -1367,6 +1372,9 @@ pub(crate) struct Settings {
     pub(crate) update_channel_choice: Option<crate::build_info::Channel>,
     pub(crate) update_auto: bool,
     pub(crate) update_checked: Option<u64>,
+    /// The local day (days since 1970) whose first window looked for an update
+    /// (`update_quiet.rs`).
+    pub(crate) update_day: Option<i64>,
     /// The update whose notice bar was closed (`Some("0.4.0")`): it doesn't come back for that
     /// version, only for a newer one.
     pub(crate) update_dismissed: Option<String>,
@@ -1483,6 +1491,9 @@ impl Default for Settings {
             font: String::new(),
             background_image: None,
             background_image_right: None,
+            background_folder: None,
+            background_minutes: 30,
+            background_changed: None,
             background_opacity: 20,
             ui_scale: 100,
             sidebar_width: 0.,
@@ -1572,6 +1583,7 @@ impl Default for Settings {
             update_channel_choice: None,
             update_auto: true,
             update_checked: None,
+            update_day: None,
             update_dismissed: None,
             update_route: String::new(),
             redirection_guard_by_policy: false,

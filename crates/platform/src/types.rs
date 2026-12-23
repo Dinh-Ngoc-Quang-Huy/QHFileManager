@@ -1329,6 +1329,9 @@ pub struct PickRequest {
     pub patterns: String,
     /// Folder to open in (that of the current choice), or the dialog's own default.
     pub folder: Option<PathBuf>,
+    /// QHFileManager: a folder is chosen, not a file.
+    #[serde(default)]
+    pub folders: bool,
 }
 
 #[cfg(test)]

@@ -188,7 +188,7 @@ pub(super) fn background(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyEl
         t!("settings.background_desc"),
         background_summary(s, page),
         page.expanded.contains("background"),
-        background_body(s, page, p.window, cx),
+        background_body(s, page, p.window, p.ui, cx),
         cx,
     )
 }
@@ -573,6 +573,7 @@ fn background_body(
     s: &Settings,
     page: &SettingsPanel,
     window: &Window,
+    ui: &Ui,
     cx: &mut Context<SettingsPanel>,
 ) -> AnyElement {
     let (thumb_w, thumb_h) = BACKDROP_THUMB;
@@ -779,6 +780,8 @@ fn background_body(
         .child(div().h(px(1.)).bg(theme::line()))
         .child(right)
         .child(div().h(px(1.)).bg(theme::line()))
+        .child(background_folder_rows(s, ui, cx))
+        .child(div().h(px(1.)).bg(theme::line()))
         .child(strength)
         .into_any_element()
 }
@@ -845,6 +848,97 @@ fn right_background_row(s: &Settings, cx: &mut Context<SettingsPanel>) -> AnyEle
             ))
         })
         .into_any_element()
+}
+
+/// QHFileManager: the folder background pictures come from, how often another one takes over, and
+/// "Next picture" (`backdrop.rs`).
+fn background_folder_rows(s: &Settings, ui: &Ui, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let chosen = s.background_folder.is_some();
+    let line = match &s.background_folder {
+        None => t!("settings.background_folder_none").into_owned(),
+        Some(folder) if crate::backdrop::folder_empty(cx) => {
+            let folder = folder.display().to_string();
+            t!("settings.background_folder_empty", folder = folder).into_owned()
+        }
+        Some(folder) => folder.display().to_string(),
+    };
+    let folder = div()
+        .flex()
+        .items_center()
+        .gap(theme::s_12())
+        .child(
+            div()
+                .flex_none()
+                .child(t!("settings.background_folder").into_owned()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::fs_12())
+                .text_color(theme::text_muted())
+                .child(line),
+        )
+        .child(text_button(
+            "background-folder-browse",
+            t!("settings.browse"),
+            cx.listener(|_, _: &ClickEvent, _, cx| {
+                cx.emit(SettingsEvent::Browse(Browse::BackgroundFolder));
+            }),
+        ))
+        .when(chosen, |d| {
+            d.child(text_button(
+                "background-folder-clear",
+                t!("settings.background_folder_clear"),
+                |_, _, cx| set(cx, |st| st.background_folder = None),
+            ))
+        });
+    let options: Vec<(u32, Cow<'static, str>)> = crate::backdrop::EVERY
+        .iter()
+        .map(|&minutes| (minutes, every_text(minutes)))
+        .collect();
+    let every = div()
+        .flex()
+        .items_center()
+        .gap(theme::s_12())
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(t!("settings.background_every").into_owned()),
+        )
+        .child(text_button(
+            "background-next",
+            t!("menu.next_background"),
+            |_, _, cx| crate::backdrop::next(crate::backdrop::Side::Both, cx),
+        ))
+        .child(choice(
+            "background-every",
+            &options,
+            s.background_minutes,
+            |st, minutes| st.background_minutes = minutes,
+            ui,
+        ));
+    div()
+        .flex()
+        .flex_col()
+        .gap(theme::s_12())
+        .child(folder)
+        .when(chosen, |d| d.child(every))
+        .into_any_element()
+}
+
+/// An interval of `backdrop::EVERY` in words.
+fn every_text(minutes: u32) -> Cow<'static, str> {
+    match minutes {
+        0 => t!("settings.background_never"),
+        1..60 => t!("settings.background_minutes", n = minutes),
+        1440 => t!("settings.background_day"),
+        _ => t!("settings.background_hours", n = minutes / 60),
+    }
 }
 
 /// Opacity slider, 0 to 100 %. Press anywhere on it to jump there, drag to adjust; the setting

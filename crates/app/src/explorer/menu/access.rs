@@ -280,12 +280,12 @@ mod access_tests {
         ),
         (
             "file_image",
-            "junk_ext open compress move_new choose_app fav_file_add shelf copy_path reveal props more cut \
+            "set_bg_right junk_ext open compress move_new choose_app fav_file_add shelf copy_path reveal props more cut \
          copy rename delete set_bg copy_rel link keep free",
         ),
         (
             "file_image_rm",
-            "junk_ext open compress move_new choose_app fav_file_remove shelf copy_path reveal props more \
+            "set_bg_right junk_ext open compress move_new choose_app fav_file_remove shelf copy_path reveal props more \
          cut copy rename delete set_bg copy_rel link keep free",
         ),
         (
@@ -300,12 +300,12 @@ mod access_tests {
         ),
         (
             "background",
-            "clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_add \
+            "next_bg clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_add \
          props more undo",
         ),
         (
             "background_rm",
-            "clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_remove \
+            "next_bg clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_remove \
          props more undo",
         ),
         (
@@ -327,12 +327,12 @@ mod access_tests {
         ("header", "fit_col fit_cols reset_cols"),
         (
             "background_op",
-            "clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_add \
+            "next_bg clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_add \
          props more undo_op",
         ),
         (
             "background_rm_op",
-            "clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_remove \
+            "next_bg clean_junk show_usage new paste redo_op view sort_by refresh copy_path open_explorer terminal fav_remove \
          props more undo_op",
         ),
         // The sidebar's, Home's and the tab strip's menus (#795). A drive or network place has its

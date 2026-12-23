@@ -194,6 +194,14 @@ impl Explorer {
                     cx.emit(crate::explorer::ExplorerEvent::ShowUsage(dir));
                 }
             }
+            C::NextBackground => {
+                let side = if self.pane.right {
+                    crate::backdrop::Side::Right
+                } else {
+                    crate::backdrop::Side::Left
+                };
+                crate::backdrop::next(side, cx);
+            }
             C::ToggleJunkExt => crate::explorer::junk::toggle_junk_exts(&targets, cx),
             C::Undo => self.undo_file_op(&crate::explorer::UndoFileOp, window, cx),
             C::Redo => self.redo_file_op(&crate::explorer::RedoFileOp, window, cx),

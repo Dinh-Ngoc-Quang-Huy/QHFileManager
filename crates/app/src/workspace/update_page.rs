@@ -662,6 +662,10 @@ pub(super) fn sidebar_badge(cx: &App) -> Option<AnyElement> {
 /// and Download; then the download's progress and Restart. Closing it hides it until a newer
 /// version comes (`update_dismissed`); the sidebar badge and Settings › About stay.
 pub(super) fn update_notice(cx: &mut Context<Workspace>) -> Option<AnyElement> {
+    if let Some(version) = crate::update_quiet::counting_down(cx) {
+        let workspace = cx.weak_entity();
+        return Some(day_update_notice(&version, workspace, cx));
+    }
     // A background download says nothing while it runs, and once ready only the sidebar badge.
     if update::package_manager().is_some()
         || crate::update_quiet::hidden(cx)
@@ -733,11 +737,57 @@ pub(super) fn update_notice(cx: &mut Context<Workspace>) -> Option<AnyElement> {
         )],
         _ => Vec::new(),
     };
-    Some(notice_card(&release.version, body, actions))
+    Some(notice_card(
+        &release.version,
+        body,
+        actions,
+        |version, _, cx| {
+            crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+                s.update(|st| st.update_dismissed = Some(version), cx);
+            });
+        },
+    ))
 }
 
-/// The notice's card: icon, title and text, a close button, and the actions underneath.
-fn notice_card(version: &str, body: String, actions: Vec<AnyElement>) -> AnyElement {
+/// The card before the day's update goes in by itself (`update_quiet::window_opened`), with "Later".
+/// The card goes with the button pressed in it, so the keyboard goes back to the list.
+fn day_update_notice(
+    version: &str,
+    workspace: gpui::WeakEntity<Workspace>,
+    cx: &App,
+) -> AnyElement {
+    let later = move |window: &mut Window, cx: &mut App| {
+        crate::update_quiet::postpone(cx);
+        let _ = workspace.update(cx, |ws, cx| ws.focus_active(window, cx));
+    };
+    let on_close = later.clone();
+    let mut body = t!(
+        "update.counting",
+        secs = crate::update_quiet::COUNTDOWN.as_secs()
+    )
+    .into_owned();
+    if crate::update_quiet::asks_approval(cx) {
+        body = format!("{body} {}", t!("update.counting_approval"));
+    }
+    let actions = vec![button(
+        "update-notice-later",
+        t!("update.later"),
+        false,
+        move |_, window, cx| later(window, cx),
+    )];
+    notice_card(version, body, actions, move |_, window, cx| {
+        on_close(window, cx);
+    })
+}
+
+/// The notice's card: icon, title and text, a close button (`on_close`), and the actions
+/// underneath.
+fn notice_card(
+    version: &str,
+    body: String,
+    actions: Vec<AnyElement>,
+    on_close: impl Fn(String, &mut Window, &mut App) + 'static,
+) -> AnyElement {
     let title = t!("update.available", version = version).into_owned();
     let dismiss = version.to_string();
     let close = crate::components::IconButton::new(
@@ -748,12 +798,7 @@ fn notice_card(version: &str, body: String, actions: Vec<AnyElement>) -> AnyElem
     .size(crate::components::IconButtonSize::Medium)
     .quiet()
     .into_div()
-    .on_click(move |_, _, cx| {
-        let version = dismiss.clone();
-        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
-            s.update(|st| st.update_dismissed = Some(version), cx);
-        });
-    });
+    .on_click(move |_, window, cx| on_close(dismiss.clone(), window, cx));
     crate::motion::corner_card(
         div()
             .id("update-notice")

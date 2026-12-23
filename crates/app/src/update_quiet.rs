@@ -21,6 +21,10 @@
 //! - "Restart now" and the after-update start work as before: the tabs that were open come back
 //!   and What's new opens once.
 //!
+//! - QHFileManager: the first window of each day looks for an update at once, and one that is ready
+//!   then goes in by itself after [`COUNTDOWN`], announced on a card with "Later"
+//!   ([`window_opened`]). An all-users install does too: Windows asks for approval once.
+//!
 //! Network, files and processes go through [`Host`], so tests drive all of this with a fake.
 
 use std::path::{Path, PathBuf};
@@ -49,6 +53,10 @@ const MINUTE: Duration = Duration::from_mins(1);
 /// again right away (closed by mistake, or a folder opened from elsewhere) doesn't find Arke
 /// restarting.
 pub(crate) const AFTER_LAST_WINDOW: Duration = Duration::from_mins(1);
+/// How long the card says so before the day's update goes in with a window open.
+pub(crate) const COUNTDOWN: Duration = Duration::from_secs(10);
+/// How long the day's update waits before it looks again whether file operations are done.
+const OPS_WAIT: Duration = Duration::from_secs(5);
 /// How long a quit waits for an update that is going in by itself to stop.
 const STOP_WAIT: Duration = Duration::from_secs(10);
 
@@ -168,6 +176,14 @@ pub(crate) struct Quiet {
     /// A background thread is putting the update in by itself; it says here, once done, whether the
     /// update is in.
     applying: Option<flume::Receiver<bool>>,
+    /// Set once startup is over (a download from before is back) and the day's first window may
+    /// look: tells the local day.
+    clock: Option<Arc<dyn crate::shell::Shell>>,
+    /// The day's first window looked for an update: one found goes in by itself.
+    today: bool,
+    /// The wait before the day's update goes in runs, and whether its card shows.
+    day_wait: bool,
+    counting: bool,
 }
 
 impl Global for Quiet {}
@@ -280,6 +296,7 @@ pub(crate) fn found(release: Release, cx: &mut App) {
         q.ready = Some((release.clone(), file.clone()));
         UpdateState::set(cx, UpdateState::Ready(release, file));
         watch_idle(cx);
+        apply_today(cx);
         return;
     }
     if q.stop.is_some()
@@ -371,7 +388,9 @@ fn on_report(release: &Release, stop: &Arc<AtomicBool>, report: Report, cx: &mut
             }
             UpdateState::set(cx, UpdateState::Ready(release.clone(), file));
             watch_idle(cx);
-            apply_when_idle(cx);
+            if !apply_when_idle(cx) {
+                apply_today(cx);
+            }
             true
         }
         Report::Done(Err(err)) => {
@@ -456,6 +475,7 @@ pub(crate) fn stop(cx: &mut App) {
 /// The check says there's nothing newer (the release was taken back): the waiting download goes.
 pub(crate) fn forget(cx: &mut App) {
     stop(cx);
+    postpone(cx);
     let host = host(cx);
     if let Some((_, file)) = state(cx).ready.take() {
         host.discard(&file);
@@ -896,6 +916,117 @@ fn idle_tick(cx: &mut App) -> bool {
     log::info!("update: no window open for {IDLE_MINUTES} minutes, updating in the background");
     apply_in_background(cx);
     false
+}
+
+// ───────────────────────── The first window of the day ─────────────────────────
+
+/// Startup is over: a window that is open already counts as the day's first.
+pub(crate) fn started(shell: Arc<dyn crate::shell::Shell>, cx: &mut App) {
+    state(cx).clock = Some(shell);
+    if !cx.windows().is_empty() {
+        window_opened(cx);
+    }
+}
+
+/// A window opened: [`window_on`] today, by the local clock.
+pub(crate) fn window_opened(cx: &mut App) {
+    if let Some(shell) = cx.try_global::<Quiet>().and_then(|q| q.clock.clone()) {
+        window_on(crate::explorer::groups::day_buckets(&*shell).day, cx);
+    }
+}
+
+/// A window opened on the local day `today` (days since 1970). The first one of a day looks for an
+/// update right away, and one found, or waiting from before, goes in by itself ([`apply_today`]).
+pub(crate) fn window_on(today: i64, cx: &mut App) {
+    if !enabled(cx) {
+        return;
+    }
+    let store = crate::settings::SettingsStore::global(cx);
+    let first = store.read(cx).settings.update_day != Some(today);
+    if first {
+        store.update(cx, |s, cx| {
+            s.update(|st| st.update_day = Some(today), cx);
+        });
+        state(cx).today = true;
+    }
+    if !state(cx).today {
+        return;
+    }
+    if show_ready(cx) {
+        apply_today(cx);
+    } else if first {
+        log::info!("update: first window of the day, looking for an update");
+        let channel = store.read(cx).settings.update_channel();
+        update::start_check(channel, cx);
+    }
+}
+
+/// The update the day's first window found is ready: it goes in [`COUNTDOWN`] after its card
+/// shows, unless "Later" is chosen. File operations finish first. With no window open it waits
+/// for the next one, and one whose installer failed before waits for "Restart now".
+fn apply_today(cx: &mut App) {
+    if !state(cx).today || state(cx).day_wait || cx.windows().is_empty() || background_failed(cx) {
+        return;
+    }
+    state(cx).day_wait = true;
+    cx.spawn(async move |cx| {
+        loop {
+            let wait = cx.update(|cx| {
+                let busy = ops_running(cx) || applying(cx);
+                state(cx).counting = !busy;
+                if busy { OPS_WAIT } else { COUNTDOWN }
+            });
+            cx.background_executor().timer(wait).await;
+            if cx.update(day_wait_over) {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
+/// One wait of [`apply_today`] is over; `true` once there is nothing more to wait for.
+fn day_wait_over(cx: &mut App) -> bool {
+    let on = enabled(cx);
+    let window = !cx.windows().is_empty();
+    let busy = ops_running(cx) || applying(cx);
+    let q = state(cx);
+    let counted = std::mem::take(&mut q.counting);
+    if !q.today || q.ready.is_none() || !on || !window {
+        q.day_wait = false;
+        return true;
+    }
+    if !counted || busy {
+        return false;
+    }
+    q.day_wait = false;
+    q.today = false;
+    log::info!("update: the day's update goes in now");
+    restart_now(cx);
+    true
+}
+
+/// The version about to go in by itself, while its card counts down.
+pub(crate) fn counting_down(cx: &App) -> Option<String> {
+    cx.try_global::<Quiet>()
+        .filter(|q| q.counting)
+        .and_then(|q| q.ready.as_ref())
+        .map(|(release, _)| release.version.clone())
+}
+
+/// Whether putting the waiting update in makes Windows ask for approval.
+pub(crate) fn asks_approval(cx: &App) -> bool {
+    cx.try_global::<Quiet>()
+        .and_then(|q| q.ready.as_ref())
+        .is_some_and(|(_, file)| update::is_setup(file))
+        && !host(cx).installs_silently()
+}
+
+/// "Later" on the card: not by itself any more today; the sidebar badge stays.
+pub(crate) fn postpone(cx: &mut App) {
+    let q = state(cx);
+    q.today = false;
+    q.counting = false;
 }
 
 // ───────────────────────── The real host ─────────────────────────

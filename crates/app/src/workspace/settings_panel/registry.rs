@@ -628,17 +628,21 @@ pub(super) static ROWS: &[Row] = &[
         "settings.background",
         appearance::background,
     )
-    .words(&["wallpaper", "opacity"])
+    .words(&["wallpaper", "opacity", "folder", "random", "slideshow"])
     .holds(Holds::Value(Value {
         differs: |s, d| {
             s.background_image != d.background_image
                 || s.background_image_right != d.background_image_right
+                || s.background_folder != d.background_folder
+                || s.background_minutes != d.background_minutes
                 || s.background_opacity != d.background_opacity
         },
         copy: |to, from| {
             to.background_image.clone_from(&from.background_image);
             to.background_image_right
                 .clone_from(&from.background_image_right);
+            to.background_folder.clone_from(&from.background_folder);
+            to.background_minutes = from.background_minutes;
             to.background_opacity = from.background_opacity;
         },
         words: |s| {

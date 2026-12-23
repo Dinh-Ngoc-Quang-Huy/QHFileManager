@@ -33,7 +33,12 @@ pub(crate) fn watch(cx: &mut App) {
         }
     })
     .detach();
-    cx.observe_new(|_: &mut Workspace, _, _| leave()).detach();
+    cx.observe_new(|_: &mut Workspace, _, cx| {
+        leave();
+        // The day's first window looks for an update (once this one is up).
+        cx.defer(crate::update_quiet::window_opened);
+    })
+    .detach();
 }
 
 /// No window is open: free caches and lower the process's priority.

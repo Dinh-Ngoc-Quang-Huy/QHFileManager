@@ -1126,6 +1126,9 @@ impl Shell for SystemShell {
         request: &crate::shell::PickRequest,
         _owner: Option<WindowRef>,
     ) -> Result<Option<PathBuf>, ShellError> {
+        if request.folders {
+            return Err(ShellError::Unsupported);
+        }
         Ok(arke_platform::linux::file_chooser::pick(
             &arke_platform::linux::file_chooser::Request {
                 title: &request.title,

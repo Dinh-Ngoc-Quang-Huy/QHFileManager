@@ -104,7 +104,7 @@ settings! {
         net_places_removed remote_places
         insecure_http dav_redirects place_names favorite_names favorite_files hidden_places sidebar_collapsed
         sidebar_peek sidebar_follow
-        layout_tip_seen font background_image background_image_right background_opacity ui_scale sidebar_width
+        layout_tip_seen font background_image background_image_right background_folder background_minutes background_changed background_opacity ui_scale sidebar_width
         sidebar_split show_hidden show_extensions show_thumbnails network_thumbnails
         sort_descending default_icon_size remember_folder_views keep_running open_folders_in_arke
         win_e_opens_arke single_window swipe_nav fast_recycle fast_copy confirm_recycle
@@ -120,7 +120,7 @@ settings! {
         show_length column_order decimal_sizes kb_sizes tray_icon menu_hidden menu_order menu_layout
         menu_pinned menu_pin_owners
         menu_pin_types menu_pin_seen pin_hint_seen expand_more_options more_options_rows mft_list
-        shortcuts recent_commands update_auto update_checked update_dismissed update_route
+        shortcuts recent_commands update_auto update_checked update_day update_dismissed update_route
         redirection_guard_by_policy taskbar_pins_id whats_new_auto whats_new_seen
         whats_new_previewed open_with_extra autostart start_menu start_menu_offered
         onboarding_done onboarding_offered session session_windows window properties_window;

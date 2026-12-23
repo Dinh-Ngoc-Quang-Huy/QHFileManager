@@ -69,6 +69,7 @@ mod api_host;
 mod app_windows;
 mod archive_password;
 mod assets;
+mod backdrop;
 mod batch_rename_dialog;
 mod bench;
 mod bench_index;
@@ -645,6 +646,7 @@ fn app_main(mut args: Args) {
             follow_menu_learning(&store, cx);
             follow_start_menu_setting(&store, &services, cx);
             follow_pin_identity(&store, &services, cx);
+            backdrop::init(Arc::clone(&services.fs), cx);
         }
         // Global search: index only when enabled; not during benchmarks.
         if bench.is_none() {
@@ -679,6 +681,7 @@ fn app_main(mut args: Args) {
                 async {}
             })
             .detach();
+            let day_shell = Arc::clone(&services.shell);
             cx.spawn(async move |cx| {
                 cx.background_executor()
                     .timer(Duration::from_secs(15))
@@ -686,6 +689,7 @@ fn app_main(mut args: Args) {
                 if let Ok(Some(file)) = pending_rx.recv_async().await {
                     cx.update(|cx| update_quiet::restore(file, cx));
                 }
+                cx.update(|cx| update_quiet::started(day_shell, cx));
                 loop {
                     cx.update(update::auto_check);
                     cx.background_executor()

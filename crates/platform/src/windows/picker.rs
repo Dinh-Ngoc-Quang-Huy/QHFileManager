@@ -22,8 +22,9 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTask
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_DONTADDTORECENT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FileOpenDialog,
-    IFileOpenDialog, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+    FOS_DONTADDTORECENT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST,
+    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SHCreateItemFromParsingName,
+    SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 use windows::core::PCWSTR;
@@ -87,12 +88,18 @@ fn show(pick: &PickRequest, owner: Option<WindowRef>) -> Result<Option<PathBuf>,
     // SAFETY: as above.
     let dialog: IFileOpenDialog =
         unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER) }?;
-    // SAFETY: as above.
-    unsafe { dialog.SetFileTypes(&filters) }?;
+    // A dialog for folders takes no file types.
+    if !pick.folders {
+        // SAFETY: as above.
+        unsafe { dialog.SetFileTypes(&filters) }?;
+    }
     // SAFETY: as above.
     unsafe { dialog.SetTitle(PCWSTR(title.as_ptr())) }?;
     // SAFETY: as above.
-    let options = unsafe { dialog.GetOptions() }?;
+    let mut options = unsafe { dialog.GetOptions() }?;
+    if pick.folders {
+        options |= FOS_PICKFOLDERS;
+    }
     // SAFETY: as above.
     unsafe {
         dialog.SetOptions(
@@ -208,6 +215,7 @@ mod tests {
                 filter_name: "Images".into(),
                 patterns: "*.png;*.jpg".into(),
                 folder: Some(PathBuf::from(r"C:\Users\me\圖片")),
+                folders: true,
             },
         };
         let back: Request =

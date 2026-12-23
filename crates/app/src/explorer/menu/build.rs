@@ -309,6 +309,9 @@ impl Explorer {
         }
         add_junk_item(&mut entries, &targets, cx);
         add_batch_rename_item(&mut entries, &targets, self.search.mode);
+        if targets.is_empty() && !self.search.mode {
+            add_next_background_item(&mut entries, cx);
+        }
         let entries = as_set(entries, extended, cx);
         let place = targets
             .first()
@@ -857,7 +860,7 @@ impl Explorer {
                 C::ExtractHere,
             ));
         }
-        if single && !*is_dir && is_backdrop_image(&name) {
+        if single && !*is_dir && crate::backdrop::is_picture(&name) {
             entries.push(MenuEntry::Separator);
             entries.push(item(
                 lab("set_bg", t!("menu.set_background")),
@@ -1310,6 +1313,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::SetBackgroundRight => Some("set_background_right"),
             C::BatchRename => Some("batch_rename"),
             C::ShowUsage => Some("show_usage"),
+            C::NextBackground => Some("next_background"),
             C::ImportSettings => Some("import_settings"),
             C::ViewDetails
             | C::ViewList
@@ -1623,6 +1627,25 @@ fn add_batch_rename_item(entries: &mut Vec<MenuEntry>, targets: &[(PathBuf, bool
     entries.insert(at, row);
 }
 
+/// QHFileManager: "Next background" in the menu of empty space, under "Disk usage", while a folder
+/// of pictures is chosen (`backdrop.rs`).
+fn add_next_background_item(entries: &mut Vec<MenuEntry>, cx: &mut gpui::App) {
+    let store = SettingsStore::global(cx);
+    if store.read(cx).settings.background_folder.is_none() {
+        return;
+    }
+    let at = entries
+        .iter()
+        .position(|e| matches!(e, MenuEntry::Item(i) if i.command == MenuCommand::ShowUsage))
+        .map_or(entries.len(), |at| at + 1);
+    let row = item(
+        lab("next_bg", t!("menu.next_background")),
+        None,
+        MenuCommand::NextBackground,
+    );
+    entries.insert(at, row);
+}
+
 /// QHFileManager: "Add “.bak” to junk files" (or "Remove … from") on files, above Properties
 /// (or last), so the rows above keep their places.
 fn add_junk_item(entries: &mut Vec<MenuEntry>, targets: &[(PathBuf, bool)], cx: &mut gpui::App) {
@@ -1754,18 +1777,6 @@ pub(super) fn file_pin_label(pinned: bool) -> Label {
     } else {
         lab("fav_file_add", t!("sidebar.add_favorite"))
     }
-}
-
-/// Images usable as a background (formats gpui can draw).
-fn is_backdrop_image(name: &str) -> bool {
-    std::path::Path::new(name)
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|ext| {
-            ["png", "jpg", "jpeg", "bmp", "gif", "webp"]
-                .iter()
-                .any(|known| ext.eq_ignore_ascii_case(known))
-        })
 }
 
 #[cfg(test)]

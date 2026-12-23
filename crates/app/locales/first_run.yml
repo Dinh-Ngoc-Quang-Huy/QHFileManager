@@ -102,21 +102,21 @@ update.auto:
   pl: Aktualizuj automatycznie
   uk: Оновлювати автоматично
 update.auto_desc:
-  en: "Checks about once an hour and downloads in the background; installs the next time QHFileManager restarts"
-  zh-TW: "大約每小時檢查一次並在背景下載，下次 QHFileManager 重新啟動時安裝"
-  zh-CN: "大约每小时检查一次并在后台下载，下次 QHFileManager 重启时安装"
-  de: Sucht etwa einmal pro Stunde und lädt im Hintergrund herunter; installiert beim nächsten Neustart von QHFileManager
-  es: Comprueba aproximadamente una vez por hora y descarga en segundo plano; se instala al reiniciar QHFileManager
-  pt-BR: Verifica cerca de uma vez por hora e baixa em segundo plano; instala na próxima vez que o QHFileManager reiniciar
-  ja: 約 1 時間ごとに確認してバックグラウンドでダウンロードし、次回 QHFileManager の再起動時にインストールします
-  ru: "Проверяет примерно раз в час и скачивает в фоне; устанавливает при следующем перезапуске QHFileManager"
-  fr: "Vérifie environ une fois par heure et télécharge en arrière-plan ; installe au prochain redémarrage d'QHFileManager"
-  ko: "약 1시간마다 확인하고 백그라운드에서 다운로드하며, 다음에 Arke를 다시 시작할 때 설치합니다"
-  th: "ตรวจสอบประมาณชั่วโมงละครั้งและดาวน์โหลดในพื้นหลัง แล้วติดตั้งเมื่อเริ่ม QHFileManager ใหม่ครั้งถัดไป"
-  vi: "Kiểm tra khoảng mỗi giờ và tải về chạy nền; cài vào lần khởi động lại QHFileManager kế tiếp"
-  it: Controlla circa una volta all’ora e scarica in background; installa al prossimo riavvio di QHFileManager
-  pl: Sprawdza mniej więcej co godzinę i pobiera w tle; instaluje przy następnym uruchomieniu QHFileManager
-  uk: Перевіряє приблизно щогодини й завантажує у фоновому режимі; установлює під час наступного перезапуску QHFileManager
+  en: "Checks about once an hour and when you first open QHFileManager each day; a new version downloads and installs by itself"
+  zh-TW: "大約每小時以及每天第一次開啟 QHFileManager 時檢查；新版本會自動下載並安裝"
+  zh-CN: "大约每小时以及每天第一次打开 QHFileManager 时检查；新版本会自动下载并安装"
+  de: "Sucht etwa stündlich und beim ersten Öffnen von QHFileManager am Tag; eine neue Version wird von selbst heruntergeladen und installiert"
+  es: "Comprueba cada hora aproximadamente y al abrir QHFileManager por primera vez cada día; la versión nueva se descarga e instala sola"
+  pt-BR: "Verifica cerca de uma vez por hora e na primeira abertura do QHFileManager no dia; a nova versão é baixada e instalada sozinha"
+  ja: "約 1 時間ごと、および毎日最初に QHFileManager を開いたときに確認し、新しいバージョンを自動でダウンロードしてインストールします"
+  ru: "Проверяет примерно раз в час и при первом открытии QHFileManager за день; новая версия скачивается и устанавливается сама"
+  fr: "Vérifie environ une fois par heure et à la première ouverture de QHFileManager de la journée ; une nouvelle version est téléchargée et installée toute seule"
+  ko: "약 1시간마다, 그리고 매일 QHFileManager를 처음 열 때 확인하며, 새 버전은 자동으로 다운로드하고 설치합니다"
+  th: "ตรวจสอบประมาณชั่วโมงละครั้งและเมื่อเปิด QHFileManager ครั้งแรกของวัน เวอร์ชันใหม่จะดาวน์โหลดและติดตั้งเอง"
+  vi: "Kiểm tra khoảng mỗi giờ và ở lần mở QHFileManager đầu tiên trong ngày; có bản mới thì tự tải và tự cài"
+  it: "Controlla circa una volta all’ora e alla prima apertura di QHFileManager del giorno; la nuova versione viene scaricata e installata da sola"
+  pl: "Sprawdza mniej więcej co godzinę i przy pierwszym otwarciu QHFileManager danego dnia; nowa wersja pobiera się i instaluje sama"
+  uk: "Перевіряє приблизно щогодини та під час першого відкриття QHFileManager за день; нова версія завантажується й установлюється сама"
 update.check:
   en: Check now
   zh-TW: "立即檢查"
@@ -277,6 +277,54 @@ update.ready:
   it: "%{version} scaricata: riavvia QHFileManager per aggiornare"
   pl: Pobrano %{version}; uruchom ponownie QHFileManager, aby zaktualizować
   uk: "%{version} завантажено; перезапустіть QHFileManager, щоб оновити"
+update.counting:
+  en: "Downloaded. QHFileManager restarts in %{secs} seconds to update; your tabs come back."
+  zh-TW: "已下載。QHFileManager 將在 %{secs} 秒後重新啟動以更新，分頁會恢復。"
+  zh-CN: "已下载。QHFileManager 将在 %{secs} 秒后重启以更新，标签页会恢复。"
+  de: "Heruntergeladen. QHFileManager startet in %{secs} Sekunden zum Aktualisieren neu; die Tabs kommen zurück."
+  es: "Descargada. QHFileManager se reiniciará en %{secs} segundos para actualizar; las pestañas volverán."
+  pt-BR: "Baixada. O QHFileManager reinicia em %{secs} segundos para atualizar; as abas voltam."
+  ja: "ダウンロードしました。%{secs} 秒後に QHFileManager を再起動して更新します。タブは元に戻ります。"
+  ru: "Скачано. Через %{secs} с QHFileManager перезапустится для обновления; вкладки вернутся."
+  fr: "Téléchargée. QHFileManager redémarre dans %{secs} secondes pour se mettre à jour ; vos onglets reviendront."
+  ko: "다운로드했습니다. %{secs}초 후 QHFileManager를 다시 시작하여 업데이트합니다. 탭은 복원됩니다."
+  th: "ดาวน์โหลดแล้ว QHFileManager จะเริ่มใหม่ใน %{secs} วินาทีเพื่ออัปเดต แท็บของคุณจะกลับมา"
+  vi: "Đã tải xong. QHFileManager sẽ khởi động lại sau %{secs} giây để cập nhật; các tab đang mở sẽ trở lại."
+  it: "Scaricata. QHFileManager si riavvia tra %{secs} secondi per aggiornarsi; le schede torneranno."
+  pl: "Pobrano. QHFileManager uruchomi się ponownie za %{secs} s, aby się zaktualizować; karty wrócą."
+  uk: "Завантажено. QHFileManager перезапуститься за %{secs} с, щоб оновитися; вкладки повернуться."
+update.counting_approval:
+  en: "Windows will ask for approval: choose Yes."
+  zh-TW: "Windows 會要求確認：請選「是」。"
+  zh-CN: "Windows 会要求确认：请选择“是”。"
+  de: "Windows fragt nach einer Bestätigung: Ja wählen."
+  es: "Windows pedirá permiso: elija Sí."
+  pt-BR: "O Windows pedirá permissão: escolha Sim."
+  ja: "Windows の確認画面では「はい」を選んでください。"
+  ru: "Windows запросит разрешение: выберите «Да»."
+  fr: "Windows demandera une autorisation : choisissez Oui."
+  ko: "Windows에서 승인을 요청하면 '예'를 선택하세요."
+  th: "Windows จะขออนุญาต ให้เลือก ใช่"
+  vi: "Windows sẽ hỏi quyền: bấm Yes (Có)."
+  it: "Windows chiederà l’autorizzazione: scegli Sì."
+  pl: "System Windows poprosi o zgodę: wybierz Tak."
+  uk: "Windows запитає дозвіл: виберіть «Так»."
+update.later:
+  en: "Later"
+  zh-TW: "稍後"
+  zh-CN: "稍后"
+  de: "Später"
+  es: "Más tarde"
+  pt-BR: "Mais tarde"
+  ja: "後で"
+  ru: "Позже"
+  fr: "Plus tard"
+  ko: "나중에"
+  th: "ภายหลัง"
+  vi: "Để sau"
+  it: "Più tardi"
+  pl: "Później"
+  uk: "Пізніше"
 update.ready_short:
   en: Restart to update
   zh-TW: "重新啟動以更新"

@@ -9,6 +9,8 @@
 - **Thêm máy chủ FTP** làm vị trí mạng.
 - **Sắp xếp menu chuột phải**: kéo để đổi thứ tự, ẩn dòng không dùng.
 - **Tìm kiếm** tô sáng phần tên khớp với từ khoá.
+- **Tự cập nhật mỗi ngày**: lần mở đầu tiên trong ngày tự kiểm tra, có bản mới thì tự tải, tự cài và mở lại các tab cũ. Có nút **Để sau** nếu đang bận.
+- **Ảnh nền từ thư mục**: chọn một thư mục ảnh, app tự đổi ảnh ngẫu nhiên cho cả hai khung (mỗi khung một ảnh) theo thời gian bạn đặt; chuột phải vào chỗ trống chọn **Ảnh nền tiếp theo** để đổi ngay.
 - Cột **Thời lượng** cho video và âm thanh; ảnh thu nhỏ trong Thùng rác và trên ổ mạng; bấm đúp vào tab để đóng (bật trong Settings).
 
 ### Fixes

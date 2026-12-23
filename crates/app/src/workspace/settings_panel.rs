@@ -273,6 +273,8 @@ pub(super) enum Browse {
     BackgroundImage,
     /// QHFileManager: the right pane's own background image.
     BackgroundImageRight,
+    /// QHFileManager: the folder background pictures come from.
+    BackgroundFolder,
     OpenWithProgram,
     ImportSettings,
 }
@@ -288,6 +290,15 @@ impl Browse {
                     .as_deref()
                     .and_then(std::path::Path::parent)
                     .map(PathBuf::from),
+            ),
+            Self::BackgroundFolder => (
+                t!("settings.background_folder_pick"),
+                t!("settings.filter_images"),
+                "",
+                s.background_folder.clone().or_else(|| {
+                    let image = s.background_image.as_deref()?;
+                    image.parent().map(PathBuf::from)
+                }),
             ),
             Self::OpenWithProgram => (
                 t!("openwith.pick_title"),
@@ -308,6 +319,7 @@ impl Browse {
             filter_name: filter_name.into_owned(),
             patterns: patterns.to_owned(),
             folder,
+            folders: self == Self::BackgroundFolder,
         }
     }
 }
@@ -658,6 +670,7 @@ impl Workspace {
         match what {
             Browse::BackgroundImage => set(cx, |s| s.background_image = Some(path)),
             Browse::BackgroundImageRight => set(cx, |s| s.background_image_right = Some(path)),
+            Browse::BackgroundFolder => set(cx, |s| s.background_folder = Some(path)),
             Browse::OpenWithProgram => set(cx, |s| {
                 if !s.open_with_extra.contains(&path) {
                     s.open_with_extra.push(path);
@@ -880,6 +893,8 @@ impl SettingsPanel {
                 | Stores::FOLDER_VIEWS,
             cx,
         ));
+        // Whether the folder of background pictures has any (Appearance).
+        subscriptions.push(cx.observe_global::<crate::backdrop::Rotation>(|_, cx| cx.notify()));
         let shortcuts = shortcuts::Page::new(window, cx);
         let search = search::Search::new(window, cx);
         // List fonts in the background; there can be hundreds.

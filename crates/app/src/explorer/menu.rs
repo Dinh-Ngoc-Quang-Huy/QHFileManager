@@ -219,6 +219,8 @@ pub(crate) enum MenuCommand {
     BatchRename,
     /// QHFileManager: the disk usage chart of a folder.
     ShowUsage,
+    /// QHFileManager: another background picture from the chosen folder.
+    NextBackground,
     /// Import this `.json` as an Arke settings backup.
     ImportSettings,
     /// Path bar: copy the address as plain text, without quotes.
@@ -381,7 +383,7 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::Properties => Icon::Info,
         C::OpenWith(_) | C::OpenWithType(_) | C::ChooseApp => Icon::OpenWith,
         C::ImportSettings => Icon::Settings,
-        C::SetBackground | C::SetBackgroundRight => Icon::Image,
+        C::SetBackground | C::SetBackgroundRight | C::NextBackground => Icon::Image,
         C::KeepOnDevice | C::ShowUsage => Icon::Drive,
         C::OpenAsFolder | C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => {
             Icon::Folder
