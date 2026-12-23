@@ -1367,6 +1367,7 @@ fn folder_menus_match_wherever_the_folder_is(cx: &mut TestAppContext) {
     };
     let tile = with(&[
         "sidebar.remove_favorite",
+        "menu.label",
         "sidebar.move_to_list",
         "menu.rename",
     ]);
@@ -1375,6 +1376,7 @@ fn folder_menus_match_wherever_the_folder_is(cx: &mut TestAppContext) {
         menu(cx, "pin-row-0"),
         with(&[
             "sidebar.remove_favorite",
+            "menu.label",
             "sidebar.move_to_tiles",
             "menu.rename",
         ]),
@@ -1384,7 +1386,7 @@ fn folder_menus_match_wherever_the_folder_is(cx: &mut TestAppContext) {
     // link to it, so it has the list's row of buttons, Copy among them: nearest the pointer, so last
     // here, where the menu opens upward.
     let copy = t!("menu.copy").into_owned();
-    let mut in_tree = with(&["sidebar.add_favorite"]);
+    let mut in_tree = with(&["sidebar.add_favorite", "menu.label"]);
     in_tree.retain(|row| *row != copy);
     in_tree.extend(drawn_rows(&[
         "-",
@@ -1400,6 +1402,7 @@ fn folder_menus_match_wherever_the_folder_is(cx: &mut TestAppContext) {
         menu(cx, "home-favorite a"),
         with(&[
             "sidebar.remove_favorite",
+            "menu.label",
             "home.move_to_sidebar_list",
             "menu.rename",
         ]),

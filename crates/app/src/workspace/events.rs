@@ -231,6 +231,7 @@ impl Workspace {
                 self.remote_login(path, source, window, cx);
             }
             ExplorerEvent::ArchivePassword(ask) => self.ask_password(source, ask, window, cx),
+            ExplorerEvent::ManageLabels => self.open_labels(window, cx),
             ExplorerEvent::ShowUsage(dir) => self.open_usage(source, dir.clone(), window, cx),
             ExplorerEvent::BatchRename(items) => {
                 let (paths, dirs) = items.iter().cloned().unzip();

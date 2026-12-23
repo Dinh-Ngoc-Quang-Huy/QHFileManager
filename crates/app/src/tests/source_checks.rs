@@ -269,6 +269,8 @@ fn code_stays_in_its_layer() {
 
 /// The controls that stay local ("file function"), each with why it isn't a component.
 const STAYS_LOCAL: &[&str] = &[
+    // The name of a folder's colour tag on its colour, beside the tab's title: text, never pressed.
+    "labels.rs chip",
     // A symbol of the batch rename help in a box, inline in its text; a click copies it.
     "batch_rename_dialog.rs copy_chip",
     // The layout editor's choices of the pane bar's states: one stop of its own keyboard walk
@@ -1264,6 +1266,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
     ),
     (
         "prefs.rs DOWNLOADS_BY_DATE",
+        "display preference: set only in prefs::apply, which bumps prefs::Revision",
+    ),
+    (
+        "prefs.rs PATH_TEXT",
         "display preference: set only in prefs::apply, which bumps prefs::Revision",
     ),
     (

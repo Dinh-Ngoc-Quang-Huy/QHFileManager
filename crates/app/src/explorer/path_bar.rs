@@ -47,6 +47,7 @@ use super::{
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::components::MenuRow;
+use crate::prefs;
 use crate::shell::Place;
 use crate::text_input::TextInput;
 use crate::theme::{self, UiFont as _};
@@ -60,17 +61,17 @@ actions!(
 /// path (the breadcrumbs collapse before eating into it).
 /// The width of a › between crumbs: with "Compact path" the narrow `\` (`chevron`).
 fn chevron_w() -> Pixels {
-    if crate::prefs::compact_path() {
-        theme::scaled_px(10.)
+    if prefs::compact_path() {
+        // As narrow as the `\\` itself: a long path takes the fewest lines.
+        (prefs::path_text() * 0.45).ceil()
     } else {
         theme::s_20()
     }
 }
 
-/// One wrapped line of crumbs in "Compact path" mode: at least a chevron's height, or the crumb's
-/// text line plus its vertical padding.
+/// One wrapped line of crumbs in "Compact path" mode: the text line and a little room.
 fn compact_line_h() -> Pixels {
-    theme::s_20().max((theme::fs_14() * 1.4).ceil() + theme::s_4())
+    (prefs::path_text() * 1.4).ceil() + theme::s_2()
 }
 
 /// Minimum height of the path bar in "Compact path" mode: always two lines tall, so moving
@@ -109,8 +110,8 @@ fn wrap_crumbs(widths: &[Pixels], avail: Pixels) -> Vec<usize> {
 fn path_blank_min() -> gpui::Pixels {
     // "Compact path" wraps rather than folding: a click edits on the lines below the first too,
     // so the blank end only keeps the crumbs off the buttons.
-    if crate::prefs::compact_path() {
-        crate::theme::scaled_px(8.)
+    if prefs::compact_path() {
+        crate::theme::scaled_px(2.)
     } else {
         crate::theme::scaled_px(40.)
     }
@@ -1194,7 +1195,7 @@ impl Explorer {
         }
         // "Compact path" shows every level: a path too long for one line goes on to the next
         // (`render_path_bar`), never into "…".
-        if crate::prefs::compact_path() {
+        if prefs::compact_path() {
             return (None, false);
         }
         // The slot is the bar's share of the pane row and what the rest left over, the same in
@@ -1243,7 +1244,7 @@ impl Explorer {
             .relative()
             .flex_1()
             .min_w_0()
-            .when(!crate::prefs::compact_path(), gpui::Styled::h_full)
+            .when(!prefs::compact_path(), gpui::Styled::h_full)
             .flex()
             .items_center()
             .child(capture)
@@ -1323,7 +1324,7 @@ impl Explorer {
         // "Compact path": the whole path, on as many lines as it takes; the bar stays at least
         // two lines tall (even for one-line paths or while editing) so the file list below
         // doesn't shift, and grows only from the third line on.
-        let compact_mode = crate::prefs::compact_path();
+        let compact_mode = prefs::compact_path();
         let wraps = compact_mode && !compact && !self.path_bar.editing;
         let bar = div()
             .id("path-bar")
@@ -1339,6 +1340,7 @@ impl Explorer {
             .flex()
             .items_center()
             .px(theme::s_4())
+            .text_size(prefs::path_text())
             .rounded(theme::r_8())
             .border_1()
             .bg(fill)
@@ -1398,9 +1400,16 @@ impl Explorer {
         // Wrapping: how many crumbs go on each line, from their measured widths and the bar's
         // room after its buttons, the blank end and the bar's own edges (`path_chrome`).
         let lines = (wraps && !on_home && self.path_bar.slot.get() > px(0.)).then(|| {
-            let (widths, _) = Self::crumb_widths(&self.display_crumbs(), window);
-            let avail =
-                self.path_bar.slot.get() - self.path_chrome() - self.search_tag_width(window);
+            let (mut widths, _) = Self::crumb_widths(&self.display_crumbs(), window);
+            // The first line starts with the leading `\`, the last ends with the trailing one.
+            if let Some(first) = widths.first_mut() {
+                *first += chevron_w();
+            }
+            if let Some(last) = widths.last_mut() {
+                *last += chevron_w();
+            }
+            let avail = self.path_bar.slot.get() - self.path_chrome() + chevron_w() * 2.
+                - self.search_tag_width(window);
             wrap_crumbs(&widths, avail)
         });
         let (tail_out, tail_in) = if wraps { (None, tail) } else { (tail, None) };
@@ -1475,7 +1484,7 @@ impl Explorer {
                     // comes here.
                     .a11y_on_click(edit_path(cx.entity().downgrade()))
                     // Wrapping, the crumbs take the room and the blank keeps its least width.
-                    .when(wraps, |blank| blank.flex_none().h(theme::s_20()))
+                    .when(wraps, |blank| blank.flex_none().h(compact_line_h()))
                     .when(!wraps, |blank| blank.flex_1().h_full())
                     .min_w(if compact { path_blank_tight() } else { blank })
                     .tooltip(|_, cx| {
@@ -2011,7 +2020,7 @@ fn home_crumb() -> AnyElement {
                 .whitespace_nowrap()
                 .min_w_0()
                 .truncate()
-                .text_size(theme::fs_15())
+                .text_size(crumb_font(true).0)
                 .font_weight(theme::FW_STRONG)
                 .text_color(theme::text())
                 .child(t!("home.title").into_owned()),
@@ -2040,7 +2049,7 @@ fn crumb_piece(
         .a11y_lazy(gpui::Role::Link, || label.clone())
         .relative()
         .px(crumb_pad())
-        .py(theme::s_2())
+        .when(!prefs::compact_path(), |d| d.py(theme::s_2()))
         .rounded(theme::r_4())
         .cursor_pointer()
         .whitespace_nowrap()
@@ -2051,10 +2060,10 @@ fn crumb_piece(
             let (size, weight) = crumb_font(is_last);
             d.text_size(size).font_weight(weight)
         })
-        .when(is_last || crate::prefs::compact_path(), |d| {
+        .when(is_last || prefs::compact_path(), |d| {
             d.text_color(theme::text())
         })
-        .when(!is_last && !crate::prefs::compact_path(), |d| {
+        .when(!is_last && !prefs::compact_path(), |d| {
             d.text_color(theme::text_muted())
         })
         .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
@@ -2187,19 +2196,22 @@ fn chevron_button(
 /// A crumb's text size and weight: the current folder larger and semibold; with "Compact path"
 /// every crumb the same, smaller.
 fn crumb_font(is_last: bool) -> (Pixels, gpui::FontWeight) {
-    if crate::prefs::compact_path() {
-        (theme::fs_14(), gpui::FontWeight::NORMAL)
+    if prefs::compact_path() {
+        (prefs::path_text(), gpui::FontWeight::NORMAL)
     } else if is_last {
-        (theme::fs_15(), theme::FW_STRONG)
+        (
+            prefs::path_text() + (theme::fs_15() - theme::fs_14()),
+            theme::FW_STRONG,
+        )
     } else {
-        (theme::fs_14(), gpui::FontWeight::NORMAL)
+        (prefs::path_text(), gpui::FontWeight::NORMAL)
     }
 }
 
 /// Room on either side of a crumb's name.
 fn crumb_pad() -> Pixels {
-    if crate::prefs::compact_path() {
-        theme::scaled_px(1.)
+    if prefs::compact_path() {
+        px(0.)
     } else {
         theme::s_6()
     }
@@ -2212,20 +2224,20 @@ fn chevron(
     open: bool,
     label: impl Into<SharedString>,
 ) -> gpui::Stateful<gpui::Div> {
-    if crate::prefs::compact_path() && !open {
+    if prefs::compact_path() && !open {
         let label: SharedString = label.into();
         return div()
             .id(id)
             .a11y(gpui::Role::Button, label)
-            .w(theme::scaled_px(10.))
-            .h(theme::s_20())
+            .w(chevron_w())
+            .h(compact_line_h())
             .flex_none()
             .flex()
             .items_center()
             .justify_center()
             .rounded(theme::r_4())
             .cursor_pointer()
-            .text_size(theme::fs_13())
+            .text_size(prefs::path_text())
             .text_color(theme::text_subtle())
             .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
             .child("\\");

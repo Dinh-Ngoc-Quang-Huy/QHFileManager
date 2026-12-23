@@ -64,6 +64,7 @@ mod integration_api;
 mod item_decoration;
 mod keyboard_reach;
 mod known_folder_icons;
+mod labels;
 mod layout_entry;
 mod lazy_submenus;
 mod list_inset;

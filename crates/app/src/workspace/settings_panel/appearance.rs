@@ -253,6 +253,34 @@ pub(super) fn text_size(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElem
     )
 }
 
+/// What a path bar text size is called: "As the app" for 0.
+pub(super) fn path_text_name(size: u32) -> Cow<'static, str> {
+    if size == 0 {
+        t!("settings.path_text_auto")
+    } else {
+        Cow::Owned(format!("{size} px"))
+    }
+}
+
+/// The path bar's text size, on its own: a long path takes fewer lines.
+pub(super) fn path_text_size(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    let options: Vec<(u32, Cow<'static, str>)> = std::iter::once(0)
+        .chain(crate::prefs::PATH_TEXT_SIZES)
+        .map(|size| (size, path_text_name(size)))
+        .collect();
+    sub_row_with(
+        t!("settings.path_text_size"),
+        Some(t!("settings.path_text_size_desc")),
+        choice(
+            "path-text-size",
+            &options,
+            p.s.path_text_size,
+            |st, v| st.path_text_size = v,
+            p.ui,
+        ),
+    )
+}
+
 /// The body text size in effect: 12 while the older "Small text" is on.
 pub(super) fn shown_text_size(s: &crate::settings::Settings) -> u32 {
     if s.small_text { 12 } else { s.text_size }

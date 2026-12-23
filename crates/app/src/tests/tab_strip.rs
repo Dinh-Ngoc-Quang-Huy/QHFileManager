@@ -369,7 +369,7 @@ fn a_tab_on_the_strip_shows_its_path_on_hover(cx: &mut TestAppContext) {
 #[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_pinned_tab_on_top_shows_its_whole_title_while_there_is_room(cx: &mut TestAppContext) {
     const TITLE: &str = "Reports 2026";
-    let (ws, cx) = strip_with_names(cx, TITLE, 2, 2, 1400.);
+    let (ws, cx) = strip_with_names(cx, TITLE, 1, 1, 1400.);
     ws.update(cx, |ws, cx| ws.toggle_pin(0, cx));
     settle(cx);
     // Pinned tabs are drawn smaller than the others.

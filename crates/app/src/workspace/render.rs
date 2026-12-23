@@ -310,6 +310,7 @@ impl Render for Workspace {
             .children(self.dialogs.archive_password())
             .children(self.dialogs.batch_rename())
             .children(self.dialogs.usage())
+            .children(self.dialogs.labels())
             .children(self.saved.panel())
             .children(self.palette.open.as_ref().map(|(palette, _)| {
                 // Ctrl+T: clicking the backdrop closes it.

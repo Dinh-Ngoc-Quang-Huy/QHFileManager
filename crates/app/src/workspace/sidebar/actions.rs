@@ -105,8 +105,8 @@ impl Workspace {
         self.close_sub_menu(window, cx);
         self.menu = None;
         match action {
-            // Its row opens a submenu (`submenu.rs`).
-            SidebarAction::MoreOptions(_) => {}
+            // Their rows open a submenu (`submenu.rs`).
+            SidebarAction::MoreOptions(_) | SidebarAction::LabelMenu(_) => {}
             SidebarAction::ShelfToHere { .. }
             | SidebarAction::ShelfClear
             | SidebarAction::ShelfRemove(_)
@@ -120,6 +120,8 @@ impl Workspace {
             }
             SidebarAction::SetSidebarPeek(on) => Self::set_sidebar_peek(on, cx),
             SidebarAction::Layout(layout) => self.run_layout_action(layout, window, cx),
+            SidebarAction::SetLabel(path, choice) => crate::labels::give(&[path], choice.id, cx),
+            SidebarAction::ManageLabels => self.open_labels(window, cx),
             SidebarAction::HideHomePart(part) => {
                 crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
                     s.update(move |st| st.set_home_shows(part, false), cx);

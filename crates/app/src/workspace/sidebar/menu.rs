@@ -98,6 +98,8 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::OpenRecycleInNewTab | A::SwitchToTab(_) => Icon::TabOpen,
         A::Unsplit(_) => Icon::Split,
         A::TogglePinTab(_) => Icon::Pin,
+        A::LabelMenu(_) => Icon::Tag,
+        A::SetLabel(_, choice) if choice.id.is_some() => Icon::TagDot,
         A::MoveToList(_) => Icon::ViewList,
         A::MoveToTiles(_) => Icon::ViewGrid,
         A::HidePlace(_) | A::HideHomePart(_) => Icon::EyeOff,
@@ -128,7 +130,7 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         A::WindowMaximize => Icon::WinMax,
         A::WindowRestore => Icon::WinRestore,
         A::WindowClose => Icon::WinClose,
-        A::OpenSettings | A::HomeSettings => Icon::Settings,
+        A::OpenSettings | A::HomeSettings | A::ManageLabels => Icon::Settings,
         A::SetSidebarPeek(_) => Icon::Sidebar,
         A::ToggleFollow(true) | A::FavoritesAsList(true) => Icon::Check,
         A::Layout(action) => return action.glyph(),
@@ -159,6 +161,7 @@ pub(super) const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
         | A::CloseAllTabs
         | A::CloseTabsAfter(_)
         | A::CloseDuplicateTabs
+        | A::SetLabel(..)
         | A::OpenWorkspace { .. }
         | A::MoreWorkspaces => return None,
     })
@@ -176,6 +179,7 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         // Clear of a file's own rows, as in the list.
         A::TogglePinFile(_) if label != t!("sidebar.remove_favorite") => "fav_file_add",
         A::TogglePinFile(_) => "fav_file_remove",
+        A::LabelMenu(_) => "label",
         A::EmptyRecycleBin => "empty_bin",
         A::RestoreAllRecycled => "restore_all",
         A::MoveToList(_) => "move_list",
@@ -243,6 +247,8 @@ fn access_name(label: &str, action: &SidebarAction) -> Option<&'static str> {
         | A::TabsToSide
         | A::HideHomePart(_)
         | A::HomeSettings
+        | A::SetLabel(..)
+        | A::ManageLabels
         | A::Layout(_) => return None,
     })
 }
@@ -284,6 +290,8 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::RenamePlace(_)
         | A::RenameFavorite(_)
         | A::HidePlace(_)
+        | A::LabelMenu(_)
+        | A::SetLabel(..)
         | A::HideHomePart(_) => 1,
         // The Recycle Bin row's own commands, a group of their own between opening and the
         // favorites' rows; a recent file's own row, after its properties (in another menu).
@@ -316,7 +324,7 @@ const fn menu_group(action: &SidebarAction) -> u8 {
         | A::ReopenClosedTab => 5,
         A::Unsplit(_) | A::CloseSide(_) => 6,
         A::WindowMinimize | A::WindowMaximize | A::WindowRestore | A::WindowClose => 7,
-        A::OpenSettings | A::HomeSettings => 8,
+        A::OpenSettings | A::HomeSettings | A::ManageLabels => 8,
         A::ShelfToHere { .. } => 9,
         A::ShelfClear | A::ShelfRemove(_) => 10,
         A::HistoryJump { .. } | A::TimelineStep { .. } => 11,
@@ -336,10 +344,11 @@ const fn menu_group(action: &SidebarAction) -> u8 {
 
 /// Whether a row shows a check: a setting the row turns off, which is on.
 pub(super) const fn menu_checked(action: &SidebarAction) -> bool {
-    matches!(
-        action,
-        SidebarAction::ToggleFollow(true) | SidebarAction::FavoritesAsList(true)
-    )
+    match action {
+        SidebarAction::ToggleFollow(on) | SidebarAction::FavoritesAsList(on) => *on,
+        SidebarAction::SetLabel(_, choice) => choice.on,
+        _ => false,
+    }
 }
 
 /// Whether `path` is the drive Windows runs from (`%SystemDrive%`).
@@ -1554,7 +1563,8 @@ impl Workspace {
                     }
                     .to_string()
                     .into(),
-                    SidebarAction::TogglePin(path),
+                    SidebarAction::TogglePin(path.clone()),
+                    path,
                 )
             });
         let mut items = vec![(
@@ -1581,7 +1591,10 @@ impl Workspace {
             t!("sidebar.duplicate_tab").to_string().into(),
             SidebarAction::DuplicateTab(ix),
         ));
-        items.extend(folder);
+        if let Some((favorite, toggle, path)) = folder {
+            items.push((favorite, toggle));
+            items.push(row(t!("menu.label"), SidebarAction::LabelMenu(path)));
+        }
         // Its key (Ctrl+W) is on the right of the row (`menu_shortcut`).
         items.push(row(t!("sidebar.close_tab"), SidebarAction::CloseTab(ix)));
         // Pinned tabs are spared by both, so offer them only when they would close something.

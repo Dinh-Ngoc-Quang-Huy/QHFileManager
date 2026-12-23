@@ -741,6 +741,7 @@ impl Explorer {
             submenu,
             command,
             glyph,
+            tint,
             pin,
         }) = RowParts::of(entry)
         else {
@@ -757,7 +758,7 @@ impl Explorer {
         let key = level * LEVEL_STRIDE + ix;
         let geometry = Rc::clone(&menu.geometry);
         let popups = menu.group.clone();
-        let mark = marks.then(|| row_mark(icon, glyph, checked));
+        let mark = marks.then(|| row_mark(icon, glyph, tint, checked));
         // Chevrons point left when this level's submenu opens to the left, and in a level that
         // itself opened to the left.
         let chevron_left = menu
@@ -911,6 +912,8 @@ struct RowParts {
     /// Submenu rows have no command; clicking opens the submenu.
     command: Option<MenuCommand>,
     glyph: Option<Icon>,
+    /// The colour of its icon or check, if it has one of its own.
+    tint: Option<gpui::Rgba>,
     /// Windows menu items: pin key (row shows a pin on the right).
     pin: Option<String>,
 }
@@ -1013,6 +1016,7 @@ impl RowParts {
                 submenu: false,
                 command: Some(it.command),
                 glyph: it.glyph,
+                tint: it.tint,
                 pin: it.pin.clone(),
             }),
             MenuEntry::Submenu {
@@ -1035,6 +1039,7 @@ impl RowParts {
                 submenu: true,
                 command: None,
                 glyph: *glyph,
+                tint: None,
                 pin: pin.clone(),
             }),
         }
@@ -1043,7 +1048,13 @@ impl RowParts {
 
 /// Icon or check mark on the left of a row. If any row in a level has one, the whole level reserves
 /// the space.
-fn row_mark(icon: Option<MenuIcon>, glyph: Option<Icon>, checked: bool) -> gpui::Div {
+fn row_mark(
+    icon: Option<MenuIcon>,
+    glyph: Option<Icon>,
+    tint: Option<gpui::Rgba>,
+    checked: bool,
+) -> gpui::Div {
+    let color = tint.unwrap_or_else(theme::text_muted);
     div()
         .size(theme::icon())
         .flex_none()
@@ -1055,14 +1066,14 @@ fn row_mark(icon: Option<MenuIcon>, glyph: Option<Icon>, checked: bool) -> gpui:
             svg()
                 .path(glyph.path())
                 .size(theme::icon())
-                .text_color(theme::text_muted())
+                .text_color(color)
         }))
         .when(checked, |d| {
             d.child(
                 svg()
                     .path(Icon::Check.path())
                     .size(theme::icon())
-                    .text_color(theme::text_muted()),
+                    .text_color(color),
             )
         })
 }

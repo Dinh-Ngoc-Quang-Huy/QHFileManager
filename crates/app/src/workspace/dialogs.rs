@@ -14,6 +14,7 @@ use crate::archive_password::{
 };
 use crate::batch_rename_dialog::{BatchRenameDialog, BatchRenameEvent};
 use crate::explorer::Explorer;
+use crate::labels_dialog::{LabelsClosed, LabelsDialog};
 use crate::motion::Leaving;
 use crate::net_dialog::{NetDialog, NetDialogEvent, NetDialogKind};
 use crate::settings::SettingsStore;
@@ -42,6 +43,9 @@ pub(super) struct Dialogs {
     /// QHFileManager: the disk usage chart and the pane it opened from.
     usage: Option<(Entity<UsageDialog>, Entity<Explorer>, Subscription)>,
     usage_closing: Option<Leaving<Entity<UsageDialog>>>,
+    /// QHFileManager: the dialog of the colour tags.
+    labels: Option<(Entity<LabelsDialog>, Subscription)>,
+    labels_closing: Option<Leaving<Entity<LabelsDialog>>>,
 }
 
 impl Dialogs {
@@ -67,6 +71,18 @@ impl Dialogs {
 }
 
 impl Dialogs {
+    /// The dialog of the colour tags to draw: the open one, or a closed one fading out.
+    pub(super) fn labels(&self) -> Option<Entity<LabelsDialog>> {
+        self.labels.as_ref().map_or_else(
+            || {
+                self.labels_closing
+                    .as_ref()
+                    .map(|ghost| ghost.value.clone())
+            },
+            |(dialog, _)| Some(dialog.clone()),
+        )
+    }
+
     /// The disk usage chart to draw: the open one, or a closed one fading out.
     pub(super) fn usage(&self) -> Option<Entity<UsageDialog>> {
         self.usage.as_ref().map_or_else(
@@ -249,6 +265,24 @@ impl Workspace {
             |this| &mut this.dialogs.batch_rename_closing,
             cx,
         );
+        cx.notify();
+    }
+
+    /// QHFileManager: opens the dialog of the colour tags.
+    pub(crate) fn open_labels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialogs.labels.is_some() {
+            return;
+        }
+        let dialog = cx.new(|cx| LabelsDialog::new(window, cx));
+        let events = cx.subscribe_in(&dialog, window, |this, _, _: &LabelsClosed, window, cx| {
+            let Some((dialog, _)) = this.dialogs.labels.take() else {
+                return;
+            };
+            this.focus_active(window, cx);
+            Leaving::start(this, dialog, |this| &mut this.dialogs.labels_closing, cx);
+            cx.notify();
+        });
+        self.dialogs.labels = Some((dialog, events));
         cx.notify();
     }
 

@@ -584,6 +584,12 @@ impl Sidebar {
                     Some(input) => crate::place_names::rename_box(input),
                     None => tree_label(label, space).into_any_element(),
                 })
+                // A favorite stands apart from the folder it is in: it says the tag it inherits.
+                .children(if favorite && depth == 0 {
+                    crate::labels::mark_of(path, cx).map(|mark| mark.dot())
+                } else {
+                    crate::labels::own_mark(path, cx).map(|mark| mark.dot())
+                })
                 // A favorite's own row takes drops where it is drawn in the list
                 // (`Self::pin_list_row`), which knows its place there.
                 .when(!(favorite && depth == 0), |d| {

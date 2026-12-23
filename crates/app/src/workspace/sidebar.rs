@@ -84,6 +84,12 @@ pub(super) enum SidebarAction {
     MoveToList(PathBuf),
     /// Move a pinned list entry up to the tiles.
     MoveToTiles(PathBuf),
+    /// "Tag ›" of a tab: its submenu gives the tab's folder a colour tag (`labels.rs`).
+    LabelMenu(PathBuf),
+    /// A tag picked there, or "Remove tag".
+    SetLabel(PathBuf, crate::labels::Choice),
+    /// "Manage tags…".
+    ManageLabels,
     /// "Show all as list" in the Favorites heading's menu, checked while every favorite is a row
     /// of the list (`true`): picked, they all go to the list, or back to the tiles (#924).
     FavoritesAsList(bool),
@@ -340,6 +346,8 @@ pub(super) struct TabRow {
     pub(super) drop_folder: Option<PathBuf>,
     /// Its active pane, which a drag resting on the tab brings forward.
     pub(super) view: gpui::WeakEntity<Explorer>,
+    /// The colour tag of its active pane's folder (`labels.rs`).
+    pub(super) label: Option<crate::labels::Mark>,
 }
 
 impl TabRow {
@@ -1025,6 +1033,29 @@ impl Workspace {
         tab.name.as_deref().filter(|_| tab.pinned)
     }
 
+    /// Tabs on different folders of the same name say the folder above too: "CAD · 59.HSXP".
+    fn tell_tabs_apart(&self, rows: &mut [TabRow]) {
+        let titles: Vec<SharedString> = rows
+            .iter()
+            .map(|row| row.titles.first().cloned().unwrap_or_default())
+            .collect();
+        let folders: Vec<Option<PathBuf>> = rows
+            .iter()
+            .zip(&self.tabs)
+            .map(|(row, tab)| {
+                (!row.is_split() && Self::own_name(tab).is_none())
+                    .then(|| row.folders.first().cloned().flatten())
+                    .flatten()
+            })
+            .collect();
+        let more = crate::labels::tell_apart(&titles, &folders);
+        for (row, more) in rows.iter_mut().zip(more) {
+            if let (Some(title), Some(more)) = (row.titles.first_mut(), more) {
+                *title = format!("{title} · {more}").into();
+            }
+        }
+    }
+
     /// What the sidebar draws from the window's state this frame: the pages over the active tab,
     /// the active pane, the tabs. The sidebar redraws only when it changed.
     pub(super) fn sidebar_props(&self, cx: &mut App) -> SidebarProps {
@@ -1088,8 +1119,15 @@ impl Workspace {
                 flash: self.tab_flash(ix),
                 drop_folder: self.tab_drop_folder(ix, cx),
                 view: tab.view().downgrade(),
+                label: tab
+                    .view()
+                    .read(cx)
+                    .display_path()
+                    .filter(|_| pages.get(tab.active_pane).is_some_and(Option::is_none))
+                    .and_then(|path| crate::labels::mark_of(path, cx)),
             });
         }
+        self.tell_tabs_apart(&mut rows);
         let tabs = TabsSnapshot {
             rows,
             active: self.active,
@@ -1297,6 +1335,7 @@ mod tab_row_tests {
             flash: None,
             drop_folder: None,
             view: gpui::WeakEntity::new_invalid(),
+            label: None,
         }
     }
 

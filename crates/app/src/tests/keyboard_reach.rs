@@ -413,6 +413,14 @@ const SURFACES: &[Surface] = &[
         sources: &["dialog:recycle-ask"],
     },
     Surface {
+        name: "colour tags",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            ws.update_in(cx, crate::workspace::Workspace::open_labels);
+        },
+        sources: &["dialog:labels"],
+    },
+    Surface {
         name: "workspaces",
         kind: Kind::Dialog,
         open: |_, cx| cx.dispatch_action(crate::workspace::OpenWorkspaces),
@@ -1354,6 +1362,7 @@ keyboard_reach_tests! {
     network_drive_by_keyboard => "network drive",
     archive_password_by_keyboard => "archive password",
     empty_bin_by_keyboard => "empty the Recycle Bin",
+    colour_tags_by_keyboard => "colour tags",
     workspaces_by_keyboard => "workspaces",
     #[cfg_attr(not(windows), ignore = "the uninstaller is Windows only")]
     remove_arke_by_keyboard => "remove Arke",

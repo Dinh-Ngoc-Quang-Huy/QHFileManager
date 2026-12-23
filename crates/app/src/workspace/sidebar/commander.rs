@@ -177,6 +177,8 @@ impl Sidebar {
         let middle = row.path.clone();
         let menu = row.path.clone();
         let tip = row.path.display().to_string();
+        // Its colour tag: two "CAD" of two projects are told apart.
+        let label = crate::labels::mark_of(&row.path, cx);
         // Windows' own icon for the place, in its colors, as File Explorer shows it; the theme's
         // until it has loaded (or where none is read: network places).
         let icon = match image {
@@ -252,6 +254,7 @@ impl Sidebar {
             })
             .child(icon)
             .child(text)
+            .children(label.map(|mark| mark.dot()))
             .on_click(cx.listener(move |_, e: &ClickEvent, _, cx| {
                 cx.emit(SidebarEvent::Open {
                     path: open.clone(),

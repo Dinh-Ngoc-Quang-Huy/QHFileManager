@@ -66,6 +66,8 @@ pub(in crate::explorer) struct Marks {
     pub(in crate::explorer) locked: Vec<bool>,
     /// The words searched for, to mark in their names; `None` without a search.
     pub(in crate::explorer) words: Option<NameWords>,
+    /// The colour tags of the folders among them (`labels.rs`); empty with nothing tagged.
+    pub(in crate::explorer) labels: Vec<Option<crate::labels::Mark>>,
 }
 
 /// Where the items' cloud states come from.
@@ -140,6 +142,8 @@ pub(in crate::explorer) struct Decoration {
     hidden: bool,
     cut: bool,
     tip: Option<SharedString>,
+    /// The colour tag of a folder (`labels.rs`).
+    label: Option<crate::labels::Mark>,
 }
 
 impl Explorer {
@@ -161,6 +165,15 @@ impl Explorer {
             images,
             apps,
             targets: self.link_targets(here, entries, items.clone(), cx),
+            labels: crate::labels::marks_in(
+                here,
+                false,
+                items.clone().map(|ix| {
+                    let entry = entries.get(ix).filter(|e| e.is_dir_like())?;
+                    Some(here?.join(&*entry.name))
+                }),
+                cx,
+            ),
             known: self.known_folders(here, entries, items, cx),
             cut: self.cut_flags(names, cx),
             cut_off: Vec::new(),
@@ -198,6 +211,12 @@ impl Explorer {
             targets: self.link_targets(Some(root), hits, 0..hits.len(), cx),
             known: self.known_folders(Some(root), hits, 0..hits.len(), cx),
             cut: self.hits_cut(root, hits, cx),
+            labels: crate::labels::marks_in(
+                Some(root),
+                true,
+                hits.iter().map(|hit| Some(root.join(&*hit.name))),
+                cx,
+            ),
             cloud: CloudMarks::Found(here && self.in_cloud(root), self.cloud.snapshot()),
             words: self.searched_words(),
             // The icons are too small for an app's badge, as in the other rows.
@@ -303,6 +322,7 @@ impl Explorer {
             hidden: entry.dimmed(),
             cut: marks.cut.get(k).copied().unwrap_or(false),
             tip: cut_off.then(|| whole_name(entry)),
+            label: marks.labels.get(k).cloned().flatten(),
         }
     }
 }
@@ -531,6 +551,11 @@ impl Decoration {
                         .text_color(color),
                 ),
         )
+    }
+
+    /// The dot of the folder's colour tag.
+    pub(super) fn label_dot(&self) -> Option<Div> {
+        self.label.as_ref().map(crate::labels::Mark::dot)
     }
 
     /// [`Self::state_badge`] for a tile, where a picture may lie under it: on a small round

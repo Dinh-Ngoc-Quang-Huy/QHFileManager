@@ -697,6 +697,17 @@ pub(super) static ROWS: &[Row] = &[
         "{} px",
         appearance::shown_text_size(s)
     )))),
+    Row::new(
+        (P::Appearance, G::Type, 36),
+        "path-text-size",
+        "settings.path_text_size",
+        appearance::path_text_size,
+    )
+    .sub()
+    .words(&["font", "size", "path", "address", "breadcrumb"])
+    .holds(plain!(path_text_size, |s| appearance::path_text_name(
+        s.path_text_size
+    ))),
     // Where the layout editor and the way back to the built-in arrangement can always be found,
     // whatever was hidden; the arrangement itself isn't a setting of any row (`layout.rs`).
     Row::new(

@@ -190,6 +190,9 @@ icons![
     Link => "link",
     Compare => "compare",
     Workspaces => "workspaces",
+    // The colour tags of folders: the menu row, and a tag in its colour
+    Tag => "tag",
+    TagDot => "tag-dot",
     Explorer => "explorer",
     WindowStart => "window-start",
 ];

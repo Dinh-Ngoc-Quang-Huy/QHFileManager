@@ -1,7 +1,7 @@
 //! Opening a menu and what it holds: the menu of the items or the folder, as set in Settings ›
 //! Context menu, and the path bar's, the column header's and the drop menu.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use arke_core::archive::{archive_kind, folder_name_for};
@@ -16,7 +16,7 @@ use super::new_types::{NewList, new_rows};
 use super::{
     ContextMenu, EarlyMenu, KEYED, Label, MenuCommand, MenuEntry, MenuItem, OpenContextMenu,
     OpenExtendedContextMenu, OpenWithApp, ShellMenuEvent, action, checked_item, checked_item_if,
-    decorate, glyph_for, item, item_if, lab, lab_with, open_with_list, placeholder,
+    decorate, glyph_for, item, item_if, lab, lab_with, open_with_list, placeholder, text_row,
 };
 use crate::assets::Icon;
 use crate::explorer::drop_policy::{Choice, Offers, Transfer};
@@ -311,6 +311,15 @@ impl Explorer {
         add_batch_rename_item(&mut entries, &targets, self.search.mode);
         if targets.is_empty() && !self.search.mode {
             add_next_background_item(&mut entries, cx);
+        }
+        // Everything picked is a folder, or the folder shown.
+        if targets.iter().all(|(_, dir)| *dir)
+            && !(targets.is_empty() && self.search.mode)
+            && let Some(folder) = targets
+                .first()
+                .map_or_else(|| self.display_path(), |(p, _)| Some(p.as_path()))
+        {
+            add_label_item(&mut entries, folder, cx);
         }
         let entries = as_set(entries, extended, cx);
         let place = targets
@@ -1313,6 +1322,7 @@ fn pref_key(entry: &MenuEntry) -> Option<&'static str> {
             C::SetBackgroundRight => Some("set_background_right"),
             C::BatchRename => Some("batch_rename"),
             C::ShowUsage => Some("show_usage"),
+            C::SetLabel(_) | C::ManageLabels => Some("label"),
             C::NextBackground => Some("next_background"),
             C::ImportSettings => Some("import_settings"),
             C::ViewDetails
@@ -1625,6 +1635,65 @@ fn add_batch_rename_item(entries: &mut Vec<MenuEntry>, targets: &[(PathBuf, bool
         .position(|e| matches!(e, MenuEntry::Item(i) if i.command == MenuCommand::Properties))
         .unwrap_or(entries.len());
     entries.insert(at, row);
+}
+
+/// QHFileManager: "Tag", the colour tags (`labels.rs`) `folder` can have, after the row of the
+/// favorites (or last).
+pub(super) fn add_label_item(entries: &mut Vec<MenuEntry>, folder: &Path, cx: &App) {
+    let mut children: Vec<MenuEntry> = Vec::new();
+    for choice in crate::labels::choices(folder, cx) {
+        if choice.id.is_none() {
+            children.push(MenuEntry::Separator);
+        }
+        let row = text_row(
+            choice.name.into(),
+            None,
+            MenuCommand::SetLabel(choice.id),
+            true,
+        );
+        children.push(MenuEntry::Item(MenuItem {
+            checked: choice.on,
+            tint: choice.color.map(gpui::rgb),
+            ..row
+        }));
+    }
+    children.push(MenuEntry::Separator);
+    children.push(MenuEntry::Item(text_row(
+        t!("labels.manage").into_owned().into(),
+        None,
+        MenuCommand::ManageLabels,
+        true,
+    )));
+    decorate(&mut children);
+    let label = t!("menu.label");
+    // The menus of places give out their letters themselves: one a row there has stays its own.
+    let access = own_access("label", &label, None).filter(|own| {
+        !entries.iter().any(|entry| match entry {
+            MenuEntry::Item(MenuItem { access, .. }) | MenuEntry::Submenu { access, .. } => {
+                access.is_some_and(|a| a.matches(own.key))
+            }
+            _ => false,
+        })
+    });
+    let at = entries
+        .iter()
+        .position(|e| matches!(e, MenuEntry::Item(i) if i.command == MenuCommand::TogglePin))
+        .map_or(entries.len(), |at| at + 1);
+    entries.insert(
+        at,
+        MenuEntry::Submenu {
+            label: label.into(),
+            access,
+            enabled: true,
+            icon: None,
+            glyph: Some(Icon::Tag),
+            children,
+            shell: false,
+            lazy: None,
+            key: Some("label"),
+            pin: None,
+        },
+    );
 }
 
 /// QHFileManager: "Next background" in the menu of empty space, under "Disk usage", while a folder

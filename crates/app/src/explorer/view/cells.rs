@@ -167,6 +167,8 @@ pub(super) enum RenamePlace {
 /// ([`OverItems`]); the text wraps there only while the input is set to (`TextInput::set_wrap`,
 /// see `Explorer::rename_wrap`).
 ///
+/// `mark`: what is drawn right after the name (a folder's colour tag).
+///
 /// `on_press`: a press on the name itself (not the space after it), for click-to-rename (#89).
 pub(super) fn name_cell(
     entry: &Entry,
@@ -175,6 +177,7 @@ pub(super) fn name_cell(
     place: RenamePlace,
     on_press: Option<NamePress>,
     box_h: Pixels,
+    mark: Option<gpui::Div>,
 ) -> AnyElement {
     match rename {
         Some((input, problem)) => {
@@ -242,6 +245,7 @@ pub(super) fn name_cell(
             .flex_1()
             .min_w_0()
             .flex()
+            .when(mark.is_some(), |d| d.items_center().gap(theme::s_6()))
             .child(
                 div()
                     .debug_selector({
@@ -255,6 +259,7 @@ pub(super) fn name_cell(
                         d.on_mouse_down(MouseButton::Left, press)
                     }),
             )
+            .children(mark)
             .into_any_element(),
     }
 }

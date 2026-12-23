@@ -515,6 +515,7 @@ impl Explorer {
                 RenamePlace::Row,
                 Some(press),
                 rename_box_h(self.row_height()),
+                decor.label_dot(),
             ))
             .children(super::super::compare::compare_badge(
                 self.compare_mark(&entry.name),
@@ -888,6 +889,7 @@ impl Explorer {
                 RenamePlace::Tile,
                 None,
                 theme::s_24(),
+                None,
             ),
             None => div()
                 .debug_selector({
@@ -933,7 +935,8 @@ impl Explorer {
     pub(super) fn corner_marks(&self, ix: usize, entry: &Entry, decor: &Decoration) -> Option<Div> {
         let compared = super::super::compare::compare_badge(self.compare_mark(&entry.name));
         let state = decor.state_on_tile(ix);
-        (compared.is_some() || state.is_some()).then(|| {
+        let label = decor.label_dot();
+        (compared.is_some() || state.is_some() || label.is_some()).then(|| {
             div()
                 .debug_selector(move || format!("corner-marks-{ix}"))
                 .absolute()
@@ -942,6 +945,7 @@ impl Explorer {
                 .flex()
                 .items_center()
                 .gap(theme::s_4())
+                .children(label)
                 .children(compared)
                 .children(state)
         })
@@ -1631,6 +1635,7 @@ impl Explorer {
                                     .truncate()
                                     .child(decor.name_text()),
                             )
+                            .children(decor.label_dot())
                             .children(hit.snippet.clone().map(|line| {
                                 div()
                                     .flex_1()

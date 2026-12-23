@@ -704,6 +704,24 @@ impl Explorer {
         if self.toolbar.end() {
             window.request_animation_frame();
         }
+        // The colour tag of the folder shown, as a bar beside its path.
+        let label = self
+            .display_path()
+            .and_then(|path| crate::labels::mark_of(path, cx))
+            .map(|mark| {
+                div()
+                    .id("path-label")
+                    .debug_selector(|| "path-label".to_owned())
+                    // Over the edge of the path box, so it takes no room from the path.
+                    .absolute()
+                    .left_0()
+                    .top(theme::s_6())
+                    .bottom(theme::s_6())
+                    .w(theme::scaled_px(3.))
+                    .rounded(theme::R_FULL)
+                    .bg(mark.ink())
+                    .tooltip(crate::workspace::tooltip(mark.name.to_string()))
+            });
         let this = cx.entity().downgrade();
         // A right click no button of the row takes (Up, the room around it) opens the bar's menu
         // too, so "Edit layout…" is within reach of the whole bar.
@@ -750,7 +768,8 @@ impl Explorer {
                     // The path box keeps its own menus: what it doesn't take stays its own.
                     .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                     .children(path_box.as_ref().map(|slot| measure(&slot.path)))
-                    .child(path),
+                    .child(path)
+                    .children(label),
             )
             .child(info)
             .child(super::view::buttons::vertical_divider())

@@ -30,6 +30,7 @@ static SHOW_AGE: AtomicBool = AtomicBool::new(false);
 static WINDOWS_ICONS: AtomicBool = AtomicBool::new(false);
 /// The path bar's crumbs small and alike, `\\` between them.
 static COMPACT_PATH: AtomicBool = AtomicBool::new(false);
+static PATH_TEXT: AtomicU32 = AtomicU32::new(0);
 /// Downloads is grouped by date (Today, Yesterday, ...), as in File Explorer.
 static DOWNLOADS_BY_DATE: AtomicBool = AtomicBool::new(true);
 /// The Age column's badges are colored by how old the file is.
@@ -703,6 +704,8 @@ pub(crate) fn apply(settings: &Settings, cx: &mut App) {
     ] {
         changed |= slot.swap(value, Ordering::Relaxed) != value;
     }
+    changed |=
+        PATH_TEXT.swap(settings.path_text_size, Ordering::Relaxed) != settings.path_text_size;
     SINGLE_CLICK.store(settings.single_click, Ordering::Relaxed);
     POINT_TO_SELECT.store(settings.point_to_select, Ordering::Relaxed);
     crate::platform::sys::set_fast_recycle(settings.fast_recycle);
@@ -783,6 +786,17 @@ pub(crate) fn downloads_by_date() -> bool {
 /// Whether the path bar's crumbs are small and alike, `\\` between them.
 pub(crate) fn compact_path() -> bool {
     COMPACT_PATH.load(Ordering::Relaxed)
+}
+
+/// The path bar's text sizes Settings offers, in px, besides the app's own.
+pub(crate) const PATH_TEXT_SIZES: [u32; 6] = [9, 10, 11, 12, 13, 14];
+
+/// The path bar's text size: its own, or the app's body text.
+pub(crate) fn path_text() -> gpui::Pixels {
+    match PATH_TEXT.load(Ordering::Relaxed) {
+        0 => theme::fs_14(),
+        px => theme::scaled_px(px.clamp(PATH_TEXT_SIZES[0], 24) as f32),
+    }
 }
 
 /// Whether files get Windows' icon for their type instead of the theme's.

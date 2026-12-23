@@ -58,6 +58,8 @@ pub(crate) struct SideRow {
     pub(crate) access: Option<Access>,
     /// The icon of a row of the window's own.
     pub(crate) icon: Option<Icon>,
+    /// The colour of its icon or check, for a colour tag.
+    pub(crate) tint: Option<gpui::Rgba>,
     /// It shows a check.
     pub(crate) checked: bool,
     /// A line goes above it: it starts another group than the row above.
@@ -137,6 +139,7 @@ impl Explorer {
             let mut entry = text_row(row.label, None, row.command, true);
             entry.access = row.access;
             entry.glyph = row.icon;
+            entry.tint = row.tint;
             entry.checked = row.checked;
             entry.shortcut = row.shortcut.as_deref().map(kept);
             MenuEntry::Item(entry)
@@ -213,6 +216,9 @@ impl Explorer {
         }
         if !buttons.is_empty() {
             entries.extend([MenuEntry::Separator, MenuEntry::Actions(buttons)]);
+        }
+        if place.folder {
+            super::build::add_label_item(&mut entries, &place.path, cx);
         }
         let targets = vec![(place.path, place.folder)];
         let entries = as_set(entries, place.extended, cx);

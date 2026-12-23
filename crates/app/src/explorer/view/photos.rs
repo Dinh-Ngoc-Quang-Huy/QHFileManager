@@ -390,6 +390,7 @@ impl Explorer {
                         RenamePlace::Caption,
                         None,
                         theme::s_24(),
+                        None,
                     ))
                     .into_any_element(),
             ),

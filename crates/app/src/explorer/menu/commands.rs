@@ -1,7 +1,7 @@
 //! Running what was picked in a menu, and the commands only a menu has: copying paths, opening
 //! a terminal or Windows' "Open with", revealing in File Explorer.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use arke_core::archive_path::in_archive;
@@ -71,6 +71,24 @@ impl Explorer {
             return;
         };
         self.give_back_keys(&menu, window, cx);
+        // The colour tags do the same in every menu, whatever it is of.
+        if matches!(command, C::SetLabel(_) | C::ManageLabels) {
+            let folders: Vec<PathBuf> = if menu.targets.is_empty() {
+                self.display_path()
+                    .map(Path::to_path_buf)
+                    .into_iter()
+                    .collect()
+            } else {
+                menu.targets.into_iter().map(|(path, _)| path).collect()
+            };
+            if let C::SetLabel(id) = command {
+                crate::labels::give(&folders, id, cx);
+            } else {
+                cx.emit(crate::explorer::ExplorerEvent::ManageLabels);
+            }
+            cx.notify();
+            return;
+        }
         // The menu of a place outside the list: the window runs Arke's rows, as they aren't about
         // what is selected here, and Windows' run as below.
         if menu.by_window && keep.is_none() {
@@ -412,8 +430,13 @@ impl Explorer {
                 }
             }
             C::Side(_) => Self::run_side_row(command, cx),
-            // Disabled rows like "Loading..."; never executed.
-            C::DropCancel | C::MoreOptions | C::PinPending(_) | C::Recalled(_) => {}
+            // Disabled rows like "Loading...", never executed, and the tags, run above.
+            C::DropCancel
+            | C::MoreOptions
+            | C::PinPending(_)
+            | C::Recalled(_)
+            | C::SetLabel(_)
+            | C::ManageLabels => {}
             C::Shell(_) | C::ShellPart { .. } if shares => {
                 self.share_files(&targets, keep.into_iter().chain(others), cx);
             }

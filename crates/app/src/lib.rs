@@ -108,6 +108,8 @@ mod host_pipe;
 mod instance;
 mod key_reorder;
 mod known_places;
+mod labels;
+mod labels_dialog;
 mod layout;
 #[cfg(windows)]
 mod legacy_tools;

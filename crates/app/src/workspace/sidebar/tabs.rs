@@ -558,6 +558,37 @@ impl Sidebar {
                     .child(glide.mark(here_look()))
                     .text_color(theme::text())
             })
+            // The folder's colour tag: a strip along the tab, and the active one washed in it.
+            .when_some(tab.label.as_ref(), |d, label| {
+                let strip = div()
+                    .absolute()
+                    .debug_selector(move || format!("tab-label-{ix}"))
+                    .rounded(theme::R_FULL)
+                    .bg(label.ink());
+                let thick = theme::scaled_px(3.);
+                d.when(active, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded(theme::r_8())
+                            .bg(label.wash()),
+                    )
+                })
+                .child(if horizontal {
+                    strip
+                        .top_0()
+                        .left(theme::s_6())
+                        .right(theme::s_6())
+                        .h(thick)
+                } else {
+                    strip
+                        .left_0()
+                        .top(theme::s_6())
+                        .bottom(theme::s_6())
+                        .w(thick)
+                })
+            })
             // Asked for again in the background (middle click): fades out from the accent color.
             .when_some(tab.flash, |d, serial| {
                 d.child(
@@ -655,13 +686,7 @@ impl Sidebar {
             // A pinned tab being renamed: the title is the box it is typed in.
             let title = match self.tab_rename_input(tab.id) {
                 Some(input) => crate::place_names::rename_box(input),
-                None => div()
-                    .debug_selector(move || format!("tab-title-{ix}"))
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(title)
-                    .into_any_element(),
+                None => tab_title(ix, title, tab),
             };
             row.gap(theme::s_8()).child(icon).child(title)
         };
@@ -716,4 +741,42 @@ impl Sidebar {
             shell
         }
     }
+}
+
+/// A tab's title, and after it the name of its folder's colour tag where there is room for both:
+/// in a narrow tab the name goes on to a second line, which isn't seen, and the title takes it all.
+fn tab_title(ix: usize, title: SharedString, tab: &super::TabRow) -> AnyElement {
+    let text = div()
+        .debug_selector(move || format!("tab-title-{ix}"))
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .child(title);
+    let Some(label) = tab.label.as_ref().filter(|_| !tab.pinned) else {
+        return text.into_any_element();
+    };
+    div()
+        .flex_1()
+        .min_w_0()
+        .h(theme::s_24())
+        .flex()
+        .flex_wrap()
+        .content_start()
+        .items_center()
+        .gap_x(theme::s_6())
+        .overflow_hidden()
+        .child(
+            text.flex_basis(theme::scaled_px(90.))
+                .h(theme::s_24())
+                .line_height(theme::s_24()),
+        )
+        .child(
+            div()
+                .h(theme::s_24())
+                .flex()
+                .flex_none()
+                .items_center()
+                .child(label.chip()),
+        )
+        .into_any_element()
 }

@@ -1168,6 +1168,12 @@ pub(crate) struct Settings {
     pub(crate) commander_sidebar: bool,
     /// The path bar's crumbs small and alike, with `\\` between them.
     pub(crate) compact_path: bool,
+    /// The path bar's text size in px; 0: as the rest of the app (`text_size`).
+    pub(crate) path_text_size: u32,
+    /// The colour tags folders can have (`labels.rs`).
+    pub(crate) folder_labels: Vec<crate::labels::Label>,
+    /// The folders that have one.
+    pub(crate) labeled_folders: crate::labels::Labeled,
     /// Downloads is grouped by date (Today, Yesterday, Last week, ...), as in File Explorer,
     /// whatever "Group rows" says for other folders.
     pub(crate) downloads_by_date: bool,
@@ -1556,6 +1562,9 @@ impl Default for Settings {
             search_button: false,
             commander_sidebar: false,
             compact_path: false,
+            path_text_size: 0,
+            folder_labels: crate::labels::defaults(),
+            labeled_folders: crate::labels::Labeled::new(),
             text_size: 14,
             small_text: false,
             downloads_by_date: true,
@@ -2073,6 +2082,7 @@ impl Settings {
     /// already (of an item long gone), one stays.
     pub(crate) fn follow_renames(&mut self, renames: &crate::workspace::Renames) {
         use crate::place_names::key;
+        self.labels_follow(renames);
         let mut names = Vec::new();
         let mut moved = false;
         let tiles = self.favorites.iter_mut().flatten();

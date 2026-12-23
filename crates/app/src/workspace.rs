@@ -141,6 +141,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     crate::archive_password::bind_keys(cx);
     crate::batch_rename_dialog::bind_keys(cx);
     crate::usage_dialog::bind_keys(cx);
+    crate::labels_dialog::bind_keys(cx);
     crate::recycle_bin::bind_keys(cx);
     crate::home::bind_keys(cx);
     crate::page_filter::bind_keys(cx);

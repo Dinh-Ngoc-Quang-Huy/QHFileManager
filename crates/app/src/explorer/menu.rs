@@ -221,6 +221,10 @@ pub(crate) enum MenuCommand {
     ShowUsage,
     /// QHFileManager: another background picture from the chosen folder.
     NextBackground,
+    /// QHFileManager: give the folder this colour tag, or (`None`) take its tag off.
+    SetLabel(Option<u32>),
+    /// QHFileManager: the dialog of the colour tags.
+    ManageLabels,
     /// Import this `.json` as an Arke settings backup.
     ImportSettings,
     /// Path bar: copy the address as plain text, without quotes.
@@ -382,9 +386,10 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::NewTextFile | C::NewFileIn => Icon::Plus,
         C::Properties => Icon::Info,
         C::OpenWith(_) | C::OpenWithType(_) | C::ChooseApp => Icon::OpenWith,
-        C::ImportSettings => Icon::Settings,
+        C::ImportSettings | C::ManageLabels => Icon::Settings,
         C::SetBackground | C::SetBackgroundRight | C::NextBackground => Icon::Image,
         C::KeepOnDevice | C::ShowUsage => Icon::Drive,
+        C::SetLabel(Some(_)) => Icon::TagDot,
         C::OpenAsFolder | C::OpenFileLocation | C::OpenHitLocation | C::GoToLinkTarget => {
             Icon::Folder
         }
@@ -517,6 +522,8 @@ pub(crate) struct MenuItem {
     icon: Option<MenuIcon>,
     /// Arke's own icon (`icon` is the one carried by Windows menu items).
     glyph: Option<Icon>,
+    /// The colour of its icon or check (a colour tag); the menus' own without one.
+    tint: Option<gpui::Rgba>,
     checked: bool,
     /// Default command, drawn bold.
     bold: bool,
@@ -609,6 +616,7 @@ impl MenuEntry {
                     enabled,
                     icon: icon(i),
                     glyph: None,
+                    tint: None,
                     checked,
                     bold: default,
                     danger: false,
@@ -725,6 +733,7 @@ const fn text_row(
         enabled,
         icon: None,
         glyph: None,
+        tint: None,
         checked: false,
         bold: false,
         danger: false,

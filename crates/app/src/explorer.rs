@@ -768,6 +768,8 @@ pub(crate) enum ExplorerEvent {
     BatchRename(Vec<(PathBuf, bool)>),
     /// QHFileManager: open the disk usage chart of this folder.
     ShowUsage(PathBuf),
+    /// QHFileManager: open the dialog of the colour tags.
+    ManageLabels,
     /// Moved to another folder (recorded in Recent).
     /// Arrived at a folder; `stepped` when the history recorded a step back to where it was.
     /// `kind` is how it got there (a history menu jump moves the timeline only once it lands).
@@ -1501,7 +1503,13 @@ impl Explorer {
         // clipboard (drawn faded), the column widths, which a drag in any window changes, and
         // folder sizes another tab found out of date.
         subscriptions.extend(crate::redraw::follow(
-            Stores::OPS | Stores::UNDO | Stores::CUT | Stores::PREFS | Stores::SIZES,
+            Stores::OPS
+                | Stores::UNDO
+                | Stores::CUT
+                | Stores::PREFS
+                | Stores::SIZES
+                // The colour tags of folders (`labels.rs`).
+                | Stores::SETTINGS,
             cx,
         ));
 
