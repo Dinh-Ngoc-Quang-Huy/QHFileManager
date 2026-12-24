@@ -35,7 +35,8 @@ không telemetry...) vẫn còn nguyên. Xem mô tả đầy đủ trong [README
 | **Cỡ chữ 12–16 px** | Chọn cỡ chữ chính, các chữ khác đổi theo tỷ lệ; chiều cao hàng chỉnh riêng. |
 | **Sidebar dạng thẻ** | Ổ đĩa, This PC, Cloud, Favorites, History tách thành từng thẻ, kèm icon thật của Windows. |
 | **Icon Windows** | Icon file và thư mục lấy từ Windows, giống File Explorer. |
-| **Đường dẫn gọn** | `\ G: \ Projects \ 2026 \`, chữ nhỏ, dấu `\` sát nhau để hiện được đường dẫn dài. |
+| **Thẻ màu cho thư mục** | Gắn màu Kiến trúc, Kết cấu, MEP… cho thư mục (chuột phải → **Phân loại**); màu hiện ở tab, đường dẫn, cột trái và danh sách, thư mục con tự theo. |
+| **Đường dẫn gọn** | `\ G: \ Projects \ 2026 \`, chữ nhỏ, dấu `\` sát nhau để hiện được đường dẫn dài; chỉnh được cỡ chữ và khoảng cách dấu `\`. |
 | **Tìm kiếm bằng kính lúp** | Ô tìm kiếm thu thành nút kính lúp (hoặc `Ctrl+F`), nhường chỗ cho tab. |
 | **Downloads theo ngày** | Thư mục Downloads luôn nhóm theo ngày tải (Hôm nay, Hôm qua, Tuần này...), dù sắp xếp theo cột nào. |
 | **Ẩn nút trên thanh khung** | Bỏ các nút Paste, New folder, Preview, Split để ô đường dẫn dài hơn (chuột phải lên nút → Hide). |

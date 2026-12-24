@@ -54,7 +54,9 @@ if ($LASTEXITCODE -ne 0) { throw "Build loi." }
 $out = Join-Path $root "dist-qh\$Version"
 New-Item -ItemType Directory -Force $out | Out-Null
 $exeAsset = "$prefix$Version.exe"
-Copy-Item (Join-Path $root "target\release\QHFileManager.exe") (Join-Path $out $exeAsset) -Force
+# CARGO_TARGET_DIR: build o cho khac khi thu muc nay bi danh dau chi doc (o dong bo).
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root "target" }
+Copy-Item (Join-Path $target "release\QHFileManager.exe") (Join-Path $out $exeAsset) -Force
 
 # 2. Bo cai
 Write-Host "== Tao bo cai" -ForegroundColor Cyan
