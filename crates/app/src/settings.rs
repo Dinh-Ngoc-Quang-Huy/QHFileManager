@@ -1174,6 +1174,8 @@ pub(crate) struct Settings {
     pub(crate) path_gap: u32,
     /// The size of the tabs' titles in px; 0: as the rest of the app (`text_size`).
     pub(crate) tab_text_size: u32,
+    /// Tabs on different folders of the same name say the folder above too: "CAD · 59.HSXP".
+    pub(crate) tab_parent_names: bool,
     /// The colour tags folders can have (`labels.rs`).
     pub(crate) folder_labels: Vec<crate::labels::Label>,
     /// The folders that have one.
@@ -1569,6 +1571,7 @@ impl Default for Settings {
             path_text_size: 0,
             path_gap: 0,
             tab_text_size: 0,
+            tab_parent_names: true,
             folder_labels: crate::labels::defaults(),
             labeled_folders: crate::labels::Labeled::new(),
             text_size: 14,

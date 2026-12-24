@@ -453,3 +453,26 @@ fn the_titles_have_a_size_of_their_own(cx: &mut TestAppContext) {
     set(cx, 0);
     assert_eq!(crate::prefs::tab_text(false), auto);
 }
+
+/// Tabs on folders of the same name say the folder above, unless Settings says not to; turned
+/// off, the tabs open have their plain names at once.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn same_named_tabs_say_the_folder_above_or_not(cx: &mut TestAppContext) {
+    let (ws, cx) = strip_with_names(cx, "CAD", 2, 2, 1400.);
+    let titles = |cx: &mut VisualTestContext| -> Vec<String> {
+        settle(cx);
+        screen::connect(cx);
+        settle(cx);
+        screen::Screen::read(cx).labels("Tab")
+    };
+    assert_eq!(titles(cx), ["CAD · q0", "CAD · q1"]);
+    let with_parent = bounds(cx, "tab-title-0");
+    ws.update(cx, |_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.tab_parent_names = false, cx);
+        });
+    });
+    assert_eq!(titles(cx), ["CAD", "CAD"]);
+    assert_eq!(bounds(cx, "tab-title-0").origin, with_parent.origin);
+}

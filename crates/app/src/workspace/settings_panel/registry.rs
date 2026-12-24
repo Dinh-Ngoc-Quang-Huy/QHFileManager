@@ -1080,6 +1080,15 @@ pub(super) static ROWS: &[Row] = &[
     ))),
     // On the Tabs card (#471).
     Row::new(
+        (P::TabsWindows, G::Tabs, 12),
+        "tab-parent-names",
+        "settings.tab_parent_names",
+        tabs_sidebar::tab_parent_names,
+    )
+    .sub()
+    .words(&["parent", "folder", "same name", "title", "duplicate"])
+    .holds(on_off!(tab_parent_names)),
+    Row::new(
         (P::TabsWindows, G::Tabs, 15),
         "double-click-closes-tab",
         "settings.double_click_closes_tab",

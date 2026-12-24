@@ -1127,7 +1127,9 @@ impl Workspace {
                     .and_then(|path| crate::labels::mark_of(path, cx)),
             });
         }
-        self.tell_tabs_apart(&mut rows);
+        if SettingsStore::global(cx).read(cx).settings.tab_parent_names {
+            self.tell_tabs_apart(&mut rows);
+        }
         let tabs = TabsSnapshot {
             rows,
             active: self.active,

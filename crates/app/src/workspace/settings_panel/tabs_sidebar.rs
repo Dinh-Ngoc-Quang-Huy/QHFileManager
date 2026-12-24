@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use gpui::{AnyElement, Context};
 use rust_i18n::t;
 
-use super::rows::{card, choice, needs, sub_row, switch};
+use super::rows::{card, choice, needs, sub_row, sub_row_with, switch};
 use super::{Page, SettingsPanel};
 use crate::assets::Icon;
 use crate::settings::{HomePart, LastTabAction, NewTabAction, SidebarSection, TabLayout};
@@ -82,6 +82,17 @@ pub(super) fn search_as_magnifier(p: &Page<'_>, _: &mut Context<SettingsPanel>) 
         Some(t!("settings.search_button_desc")),
         switch("search-button", p.s.search_button, |st| {
             st.search_button = !st.search_button;
+        }),
+    )
+}
+
+/// Under the Tabs card: tabs on folders of the same name say the folder above too.
+pub(super) fn tab_parent_names(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    sub_row_with(
+        t!("settings.tab_parent_names"),
+        Some(t!("settings.tab_parent_names_desc")),
+        switch("tab-parent-names", p.s.tab_parent_names, |st| {
+            st.tab_parent_names = !st.tab_parent_names;
         }),
     )
 }

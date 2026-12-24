@@ -116,7 +116,7 @@ settings! {
         show_type show_size show_extension show_attributes show_link_target show_dimensions
         show_age age_colors dual_pane windows_icons
         search_button commander_sidebar compact_path
-        path_text_size path_gap tab_text_size folder_labels labeled_folders
+        path_text_size path_gap tab_text_size tab_parent_names folder_labels labeled_folders
         downloads_by_date small_text text_size
         show_length column_order decimal_sizes kb_sizes tray_icon menu_hidden menu_order menu_layout
         menu_pinned menu_pin_owners
